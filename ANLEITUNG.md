@@ -51,3 +51,12 @@ Start 200 Münzen, täglich +50 beim Anmelden, Online-Spiele bringen 10 bis 30 (
 - **Freunde:** Name eingeben, hinzufügen, Online-Status sehen und herausfordern (die Anfrage gilt 60 Sekunden).
 - **Premove:** Der Knopf mit Bolzen über der Figur unter dem Brett schaltet ihn ein. Du kannst mehrere Züge vorplanen, nach jedem Gegnerzug läuft nur der erste. Mit ↶ löschst du den letzten, mit ✕ alle.
 - **Bestenliste nach Neustart:** Die Bestenliste und die Konten werden vom Server unterschrieben und auf den Geräten gesichert. Nach einem Neustart füllen sie sich wieder, sobald die Spieler zurückkommen. Das funktioniert automatisch bei Render (Variable RENDER_SERVICE_ID). Auf anderen Anbietern setze eine eigene Variable `SESSION_SECRET` mit einem langen Zufallstext. Vollständig und sofort dauerhaft ist es nur mit Upstash (siehe `/setup`).
+
+
+## Änderungen (Version 1.1)
+- Freundschaften werden per Anfrage bestätigt; Empfänger können Anfragen in den Spieleinstellungen deaktivieren.
+- Konto `Admin` wird serverseitig mit Admin-Titel und unbegrenzten Shop-Münzen angelegt (Passwort wird nur serverseitig gehasht).
+- Lokale Partien drehen das Brett nach jedem Zug automatisch.
+- Bot-Denkzeiten richten sich nach der Stufe; ein Sieg gegen Meister bringt zusätzlich 10 Münzen pro Partie.
+- In laufenden Online-Partien führt die Menü-Taste in ein eingeschränktes Spielmenü. Die Partie kann fortgesetzt oder die Spieleinstellungen geöffnet werden.
+- Party-Schnellstart ist standardmäßig deaktiviert.

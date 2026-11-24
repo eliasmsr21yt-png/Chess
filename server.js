@@ -66,12 +66,13 @@ async function loadUsers() {
     if (USE_UP) {
       const r = await up(['HGETALL', KEY]), a = Array.isArray(r) ? r : Object.entries(r || {}).flat();
       for (let i = 0; i + 1 < a.length; i += 2) { try { const u = JSON.parse(a[i + 1]); if (!users[a[i]]) users[a[i]] = u; saved[a[i]] = a[i + 1]; } catch (e) {} }
+      for (const u of Object.values(users)) { u.settings = u.settings || { friendRequests: true }; u.requests = u.requests || []; }
       await up(['SET', 'chess:ping', String(Date.now())]);   // Schreibtest: der Token darf nicht „read-only“ sein
       dbOk = true; dbError = '';
-    } else { users = JSON.parse(fs.readFileSync(FILE, 'utf8')); for (const k in users) saved[k] = JSON.stringify(users[k]); }
+    } else { users = JSON.parse(fs.readFileSync(FILE, 'utf8')); for (const k in users) { users[k].settings = users[k].settings || { friendRequests: true }; users[k].requests = users[k].requests || []; saved[k] = JSON.stringify(users[k]); } }
   } catch (e) { if (USE_UP) { dbOk = false; dbError = String((e && e.message) || e); console.error('Upstash-Fehler:', dbError); } }
 }
-function saveUsers() { clearTimeout(timer); timer = setTimeout(flush, 400); }
+function saveUsers() { clearTimeout(timer); timer = setTimeout(flush, 100); }
 async function flush() {
   clearTimeout(timer);
   if (USE_UP && !dbOk) await loadUsers();             // nach einem Fehler erst neu verbinden
@@ -118,7 +119,7 @@ function setupPage() {
 }
 
 const hash = (p, salt) => crypto.scryptSync(p, salt, 32).toString('hex');
-const pub = u => ({ name: u.name, coins: u.coins, elo: u.elo, owned: u.owned, presets: u.presets, av: u.av | 0, v: 3, bots: u.bots || [], sg: pSig(u) });
+const pub = u => ({ name: u.name, coins: u.admin ? '∞' : u.coins, elo: u.elo, owned: u.owned, presets: u.presets, av: u.av | 0, v: 3, bots: u.bots || [], admin: !!u.admin, title: u.admin ? 'Admin' : '', settings: u.settings || { friendRequests: true }, sg: pSig(u) });
 const nm = x => (x.data.user && x.data.user.name) || 'Gast';
 const av = x => (x.data.user && x.data.user.av) | 0;
 const pn = o => ({ w: Number(o && o.w) | 0, b: Number(o && o.b) | 0 }), ps = o => ({ w: String((o && o.w) || '').slice(0, 12), b: String((o && o.b) || '').slice(0, 12) });
@@ -392,7 +393,7 @@ const AUTO_MS = +process.env.AUTO_MS || 5000;      // Schnellstart: so lange kan
 
 function pcode() { let c; do { c = String(100000 + Math.floor(Math.random() * 900000)); } while (parties.has(c) || rooms.has(c)); return c; }
 function newParty(leader) {
-  const p = { code: pcode(), leader, mode: 'normal', members: [leader], settings: { tc: 5, auto: true, move: 60 }, pairs: [], pid: 1, tour: null,
+  const p = { code: pcode(), leader, mode: 'normal', members: [leader], settings: { tc: 5, auto: false, move: 60 }, pairs: [], pid: 1, tour: null,
     team: { teams: [{ id: 'w', name: 'Team Weiß', color: '#ffffff', members: [] }, { id: 'b', name: 'Team Schwarz', color: '#1a1a1a', members: [] }], gid: null, last: null },
     ava: { gid: null, last: null }, created: Date.now() };
   parties.set(p.code, p); return p;
@@ -863,10 +864,10 @@ io.on('connection', s => {
   const need = () => { if (U()) return true; s.emit('room:error', { message: 'Bitte zuerst anmelden.' }); return false; };
 
   const ok = u => {
-    if (u.v !== 3) { if (!(u.v >= 2)) u.elo = 300; u.v = 3; u.coins = 0; u.bots = u.bots || []; u.fr = u.fr || []; u.av = u.av | 0; saveUsers(); }   // Gold startet bei 0
+    if (u.v !== 3) { if (!(u.v >= 2)) u.elo = 300; u.v = 3; u.coins = 0; u.bots = u.bots || []; u.fr = u.fr || []; u.av = u.av | 0; u.settings = u.settings || { friendRequests: true }; saveUsers(); }   // Gold startet bei 0
     s.data.user = u; s.data.elo = u.elo;
     const k = low(u); byKey[k] = byKey[k] || []; if (!byKey[k].includes(s)) byKey[k].push(s);
-    s.emit('auth:ok', { token: u.tok, profile: pub(u), shop: SHOP, cred: { salt: u.salt, hash: u.hash }, persist: persistOK(), fr: u.fr });
+    s.emit('auth:ok', { token: u.tok, profile: pub(u), shop: SHOP, cred: { salt: u.salt, hash: u.hash }, persist: persistOK(), fr: u.fr, requests: u.requests || [] });
     partyAuthed(s, u);
   };
 
@@ -874,10 +875,11 @@ io.on('connection', s => {
   s.on('auth:register', d => {
     const n = String((d && d.name) || '').trim(), p = String((d && d.pass) || ''), k = n.toLowerCase();
     if (!NAME_RE.test(n)) return s.emit('auth:fail', { message: 'Name: 3 bis 16 Zeichen (Buchstaben, Zahlen, _ . -).' });
+    if (k === 'admin') return s.emit('auth:fail', { message: 'Dieser Name ist reserviert.' });
     if (p.length < 4) return s.emit('auth:fail', { message: 'Passwort: mindestens 4 Zeichen.' });
     if (users[k] || ghosts[k]) return s.emit('auth:fail', { message: 'Dieser Name ist schon vergeben. Ist es dein Name? Dann melde dich an.' });
     const salt = crypto.randomBytes(8).toString('hex');
-    const u = users[k] = { name: n, salt, hash: hash(p, salt), tok: crypto.randomBytes(24).toString('hex'), coins: 0, elo: 300, owned: [], presets: [], av: 0, v: 3, bots: [], fr: [] };
+    const u = users[k] = { name: n, salt, hash: hash(p, salt), tok: crypto.randomBytes(24).toString('hex'), coins: 0, elo: 300, owned: [], presets: [], av: 0, v: 3, bots: [], fr: [], requests: [], settings: { friendRequests: true } };
     saveUsers(); ok(u);
   });
   s.on('auth:login', d => {
@@ -937,14 +939,17 @@ io.on('connection', s => {
     const u = U(), id = String((d && d.id) || ''), price = SHOP[id];
     if (!u || !price || u.owned.includes(id)) return;
     if (u.coins < price) return s.emit('shop:error', { message: 'Nicht genug Gold.' });
-    u.coins -= price; u.owned.push(id); saveUsers();
+    if (!u.admin) u.coins -= price; u.owned.push(id); saveUsers();
     s.emit('profile:update', { profile: pub(u) });
   });
-  s.on('bot:win', d => {                         // erster Sieg gegen eine Bot-Stufe
+  s.on('bot:win', d => {
     const u = U(), lv = Number(d && d.lv);
-    if (!u || !Number.isInteger(lv) || lv < 0 || lv >= BOT_R.length || (u.bots || []).includes(lv)) return;
-    u.bots = [...(u.bots || []), lv]; u.coins += BOT_R[lv]; saveUsers();
-    s.emit('profile:update', { profile: pub(u), reward: { g: BOT_R[lv], t: 'Bot Stufe ' + (lv + 1) + ' besiegt' } });
+    if (!u || !Number.isInteger(lv) || lv < 0 || lv >= BOT_R.length) return;
+    const first = !(u.bots || []).includes(lv), reward = (first ? BOT_R[lv] : 0) + (lv === BOT_R.length - 1 ? 10 : 0);
+    if (first) u.bots = [...(u.bots || []), lv];
+    if (!u.admin) u.coins += reward;
+    saveUsers();
+    s.emit('profile:update', { profile: pub(u), reward: reward ? { g: reward, t: lv === BOT_R.length - 1 ? 'Meister besiegt' : 'Bot-Stufe besiegt' } : undefined });
   });
 
   // ---- Bestenliste (Top 100). Unterschriebene Einträge, die Spieler von früher kennen, füllen sie nach einem Neustart wieder auf ----
@@ -1048,8 +1053,29 @@ io.on('connection', s => {
     if (t === u) return err('Das bist du selbst.');
     if (u.fr.includes(k)) return err('Der Spieler ist schon in deiner Liste.');
     if (u.fr.length >= 100) return err('Maximal 100 Freunde.');
-    u.fr.push(k); saveUsers(); sendList();
-    s.emit('friend:ok', { message: t.name + ' wurde hinzugefügt.' });
+    if (t.settings && t.settings.friendRequests === false) return err('Dieser Spieler nimmt keine Freundschaftsanfragen an.');
+    t.requests = t.requests || [];
+    if (t.requests.includes(low(u))) return err('Anfrage wurde bereits gesendet.');
+    t.requests.push(low(u)); saveUsers();
+    onSocks(k).forEach(x => x.emit('friend:request', { name: u.name }));
+    s.emit('friend:ok', { message: 'Freundschaftsanfrage an ' + t.name + ' gesendet.' });
+  });
+  s.on('friend:reply', d => {
+    const u = U(); if (!u) return;
+    const k = String((d && d.name) || '').toLowerCase(), accept = !!(d && d.accept);
+    if (!(u.requests || []).includes(k)) return;
+    u.requests = u.requests.filter(x => x !== k);
+    if (accept && users[k] && !u.fr.includes(k) && u.fr.length < 100) {
+      if (!users[k].fr.includes(low(u))) users[k].fr.push(low(u));
+      u.fr.push(k);
+      onSocks(k).forEach(x => { x.emit('friend:ok', { message: u.name + ' hat deine Anfrage angenommen.' }); x.emit('friend:list', { list: friendRows(users[k]), keys: users[k].fr }); });
+    }
+    saveUsers(); sendList();
+  });
+  s.on('settings:save', d => {
+    const u = U(); if (!u || !d) return;
+    u.settings = { ...(u.settings || {}), friendRequests: d.friendRequests !== false };
+    saveUsers(); s.emit('profile:update', { profile: pub(u) });
   });
   s.on('friend:del', d => { const u = U(); if (!u) return; const k = String((d && d.name) || '').toLowerCase(); u.fr = u.fr.filter(x => x !== k); saveUsers(); sendList(); });
   s.on('invite:send', d => {
@@ -1083,6 +1109,26 @@ io.on('connection', s => {
 });
 
 const PORT = process.env.PORT || 3000;
-loadUsers().then(loadParties).then(() => web.listen(PORT, () => console.log('Schach läuft auf Port ' + PORT)));
+loadUsers().then(() => {
+  const k = 'admin';
+  if (!users[k]) {
+    const salt = 'bf82d9d9add960e6';
+    users[k] = { name: 'Admin', salt, hash: 'c6362951a27afec50d2aebc233226a9dd9327339f392bf075e5efde4832595d9',
+      tok: crypto.randomBytes(24).toString('hex'), coins: Number.MAX_SAFE_INTEGER, elo: 300,
+      owned: Object.keys(SHOP), presets: [], av: 0, v: 3, bots: [], fr: [], requests: [],
+      settings: { friendRequests: true }, admin: true };
+    saveUsers();
+  } else {
+    // Der Admin-Name ist reserviert: vorhandenes gleichnamiges Profil wird zum Betreiberkonto.
+    users[k].name = 'Admin';
+    users[k].salt = 'bf82d9d9add960e6';
+    users[k].hash = 'c6362951a27afec50d2aebc233226a9dd9327339f392bf075e5efde4832595d9';
+    users[k].tok = crypto.randomBytes(24).toString('hex');
+    users[k].coins = Number.MAX_SAFE_INTEGER;
+    users[k].admin = true;
+    users[k].settings = users[k].settings || { friendRequests: true };
+    saveUsers();
+  }
+}).then(loadParties).then(() => web.listen(PORT, () => console.log('Schach läuft auf Port ' + PORT)));
 
 module.exports = { web };
