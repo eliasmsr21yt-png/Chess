@@ -14,7 +14,7 @@ const FILES = {
 const web = http.createServer((req, res) => {
   let p = '';
   try { p = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html'; } catch (e) {}
-  if (p === 'health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('ok · Speicher: ' + storageText() + ' · Konten: ' + Object.keys(users).length); }
+  if (p === 'health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('ok · Version ' + VERSION + ' · Speicher: ' + storageText() + ' · Konten: ' + Object.keys(users).length); }
   if (p === 'setup') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(setupPage()); }
   if (!FILES[p]) { res.writeHead(404); return res.end('Nicht gefunden'); }
   fs.readFile(path.join(__dirname, p), (err, data) => {
@@ -41,33 +41,14 @@ const UT = clean(process.env.UPSTASH_REDIS_REST_TOKEN);
 if (UP && !/^https?:\/\//i.test(UP)) UP = 'https://' + UP;
 const USE_UP = !!(UP && UT);
 const SHOP = { fire: 300, bolt: 400, ice: 250, gold: 350, neon: 300, rainbow: 600, lava: 200, storm: 300, night: 100,
-  ghost: 200, toxic: 350, sakura: 500, thunder: 900, diamond: 1500, phoenix: 5000, ocean: 250, forest: 250, rose: 300, galaxy: 1500, aurora: 2500, celestial: 12000 };
+  ghost: 200, toxic: 350, sakura: 500, thunder: 900, diamond: 1500, phoenix: 5000, ocean: 250, forest: 250, rose: 300, galaxy: 1500 };
 const THI = { 5: 'lava', 6: 'storm', 7: 'night', 8: 'ocean', 9: 'forest', 10: 'rose', 11: 'galaxy' };   // Brett-Index -> Shop-Artikel
 const COMP = { win: 'loss', loss: 'win', draw: 'draw' };
 const KEY = 'chess:users';
-// Stabiler HMAC-Schlüssel: wichtig, damit gespeicherte Bestenlisten-Einträge
-// nach einem Server-Neustart weiterhin geprüft und wiederhergestellt werden können.
-// Reihenfolge: eigener Schlüssel, Render-Service-ID, Upstash-Token oder lokale Schlüsseldatei.
-function loadSigningSecret() {
-  const configured = clean(process.env.SESSION_SECRET) || clean(process.env.RENDER_SERVICE_ID);
-  if (configured) return configured;
-  if (USE_UP) return crypto.createHash('sha256').update(UT).digest('hex');
-  try {
-    fs.mkdirSync(DIR, { recursive: true });
-    const keyFile = path.join(DIR, 'session.secret');
-    if (fs.existsSync(keyFile)) {
-      const existing = clean(fs.readFileSync(keyFile, 'utf8'));
-      if (existing.length >= 32) return existing;
-    }
-    const fresh = crypto.randomBytes(48).toString('hex');
-    fs.writeFileSync(keyFile, fresh, { mode: 0o600 });
-    return fresh;
-  } catch (e) {
-    console.error('Kein dauerhafter Signaturschlüssel verfügbar. Bitte SESSION_SECRET setzen:', e.message);
-    return '';
-  }
-}
-const KSEC = loadSigningSecret();
+const VERSION = '2026-11-19-modi';
+// Unterschrift (HMAC): der Server erkennt echte, unveränderte Profile und Bestenlisten-Einträge auch nach einem Neustart.
+// Schlüssel: SESSION_SECRET oder bei Render automatisch die Service-ID (bleibt bei Neustarts gleich).
+const KSEC = clean(process.env.SESSION_SECRET) || clean(process.env.RENDER_SERVICE_ID);
 const sig = (...a) => KSEC ? crypto.createHmac('sha256', KSEC).update(a.join('|')).digest('hex').slice(0, 32) : '';
 const pSig = u => sig('p', u.name, u.coins | 0, u.elo | 0, [...(u.owned || [])].sort().join(','), [...(u.bots || [])].sort().join(','));
 const lSig = (n, e, a) => sig('l', n, e | 0, a | 0);
@@ -157,6 +138,7 @@ function leave(s) {
     if (!r.res[oid]) r.res[oid] = COMP[r.res[s.id]];
     settle(r);
   }
+  clearTimeout(r.t);
   rooms.delete(code);
   for (const id of [r.w, r.b]) {
     const o = id && id !== s.id && sock(id);
@@ -167,6 +149,8 @@ function leave(s) {
 function start(r) {
   const a = sock(r.w), b = sock(r.b);
   if (!a || !b) return;
+  const ms = (r.tc || 5) * 60000;
+  r.ck = { w: ms, b: ms }; r.turn = 'w'; r.last = 0; r.over = false;   // die Uhr startet nach dem ersten Zug von Weiß
   a.emit('game:start', { code: r.code, side: 'w', kind: r.kind, tc: r.tc || 5, opp: { e: b.data.elo, n: nm(b), a: av(b) } });
   b.emit('game:start', { code: r.code, side: 'b', kind: r.kind, tc: r.tc || 5, opp: { e: a.data.elo, n: nm(a), a: av(a) } });
 }
@@ -199,6 +183,17 @@ function claim(r, s, res) {
   if (!r.res[s.id]) { r.res[s.id] = res; settle(r); }
 }
 
+// ---- Uhren: Der Server zählt die Zeit, nicht die Handys. So sehen beide Spieler dieselbe Zeit, und nur der Server entscheidet, wann sie abgelaufen ist. ----
+function flag(r, side) {
+  if (r.over || Object.keys(r.res || {}).length) return;
+  r.over = true; clearTimeout(r.t);
+  io.to(r.code).emit('game:timeout', { loser: side });
+}
+const clocks = r => {                       // verbleibende Zeit jetzt, die laufende Uhr eingerechnet
+  const c = { w: r.ck.w, b: r.ck.b };
+  if (r.last && !r.over) c[r.turn] = Math.max(0, c[r.turn] - (Date.now() - r.last));
+  return { w: Math.round(c.w), b: Math.round(c.b) };
+};
 const NAME_RE = /^[\wäöüÄÖÜß.-]{3,16}$/;
 const TCS = [1, 3, 5, 10];                       // Bedenkzeiten in Minuten
 const BOT_R = [20, 60, 120, 250, 500];           // Gold beim ersten Sieg gegen Bot-Stufe 1 bis 5
@@ -209,7 +204,7 @@ const tcOf = v => (TCS.includes(+v) ? +v : 5);
 const int = (v, lo, hi, def) => Math.min(hi, Math.max(lo, Math.round(+v) || def));
 const onSocks = k => (byKey[k] || []).filter(x => x.connected !== false);
 const offline = s => { const u = s.data.user; if (!u) return; const a = byKey[low(u)]; if (a) { const i = a.indexOf(s); if (i >= 0) a.splice(i, 1); } };
-const friendRows = u => (u.fr || []).map(k => { const f = users[k]; if (!f) return null; const so = onSocks(k); return { n: f.name, e: f.elo, a: f.av | 0, on: so.length > 0, busy: so.length > 0 && so.every(x => x.data.room) }; }).filter(Boolean);
+const friendRows = u => (u.fr || []).map(k => { const f = users[k]; if (!f) return null; const so = onSocks(k); return { n: f.name, e: f.elo, a: f.av | 0, on: so.length > 0, busy: so.length > 0 && so.every(x => x.data.room || x.data.gid) }; }).filter(Boolean);
 function newRoom(kind, tc, a, b) {
   const code = code6();
   rooms.set(code, { code, kind, tc, w: a.id, b: b.id, res: {}, e: { [a.id]: a.data.elo, [b.id]: b.data.elo }, u: { [a.id]: a.data.user, [b.id]: b.data.user } });
@@ -217,9 +212,653 @@ function newRoom(kind, tc, a, b) {
   return rooms.get(code);
 }
 
+// ================= Schach-Engine auf dem Server (gleiche Regeln wie im Client) =================
+const CH = (() => {
+  const D = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]], NN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+  const CR = { 0: 'q', 7: 'k', 56: 'Q', 63: 'K', 4: 'kq', 60: 'KQ' };
+  const W = p => p < 'a', ok = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8, kp = (b, w) => b.indexOf(w ? 'K' : 'k');
+  const key = S => S.b.map(x => x || '-').join('') + S.t + S.cs + S.ep;
+  const init = () => ({ b: ('rnbqkbnrpppppppp' + ' '.repeat(32) + 'PPPPPPPPRNBQKBNR').split('').map(x => x === ' ' ? '' : x), t: 'w', cs: 'KQkq', ep: -1, hm: 0, mv: null });
+  function atk(b, s, w) {
+    const r = s >> 3, c = s & 7, g = (y, x) => ok(y, x) ? b[y * 8 + x] : '';
+    const pr = w ? r + 1 : r - 1, P = w ? 'P' : 'p', N = w ? 'N' : 'n', K = w ? 'K' : 'k';
+    if (g(pr, c - 1) === P || g(pr, c + 1) === P) return true;
+    for (const [a, d] of NN) if (g(r + a, c + d) === N) return true;
+    for (const [a, d] of D) if (g(r + a, c + d) === K) return true;
+    for (let i = 0; i < 8; i++) {
+      let y = r + D[i][0], x = c + D[i][1];
+      while (ok(y, x)) { const p = b[y * 8 + x]; if (p) { if (W(p) === w) { const t = p.toLowerCase(); if (t === 'q' || (i < 4 ? t === 'r' : t === 'b')) return true; } break; } y += D[i][0]; x += D[i][1]; }
+    }
+    return false;
+  }
+  function pseudo(S) {
+    const b = S.b, w = S.t === 'w', o = [];
+    for (let s = 0; s < 64; s++) {
+      const p = b[s]; if (!p || W(p) !== w) continue;
+      const t = p.toLowerCase(), r = s >> 3, c = s & 7, P = (to, x) => o.push({ f: s, t: to, ...x });
+      if (t === 'p') {
+        const d = w ? -1 : 1, last = r + d === (w ? 0 : 7), A = (to, x) => { if (last) for (const q of 'qrbn') P(to, { pr: q, ...x }); else P(to, x); };
+        if (!b[s + d * 8]) { A(s + d * 8); if (r === (w ? 6 : 1) && !b[s + d * 16]) P(s + d * 16, { dp: 1 }); }
+        for (const dc of [-1, 1]) { const x = c + dc; if (x < 0 || x > 7) continue; const to = s + d * 8 + dc; if (b[to] && W(b[to]) !== w) A(to); else if (to === S.ep) P(to, { ep: 1 }); }
+      } else if (t === 'n' || t === 'k') {
+        for (const [a, d] of t === 'n' ? NN : D) { const y = r + a, x = c + d; if (!ok(y, x)) continue; const q = b[y * 8 + x]; if (!q || W(q) !== w) P(y * 8 + x); }
+        if (t === 'k' && s === (w ? 60 : 4) && !atk(b, s, !w)) {
+          const R = w ? 56 : 0;
+          if (S.cs.includes(w ? 'K' : 'k') && !b[R + 5] && !b[R + 6] && !atk(b, R + 5, !w) && !atk(b, R + 6, !w)) P(R + 6, { ca: 1 });
+          if (S.cs.includes(w ? 'Q' : 'q') && !b[R + 1] && !b[R + 2] && !b[R + 3] && !atk(b, R + 3, !w) && !atk(b, R + 2, !w)) P(R + 2, { ca: -1 });
+        }
+      } else {
+        for (let i = t === 'b' ? 4 : 0; i < (t === 'r' ? 4 : 8); i++) { let y = r + D[i][0], x = c + D[i][1]; while (ok(y, x)) { const q = b[y * 8 + x]; if (q) { if (W(q) !== w) P(y * 8 + x); break; } P(y * 8 + x); y += D[i][0]; x += D[i][1]; } }
+      }
+    }
+    return o;
+  }
+  function mk(S, m) {
+    const b = S.b.slice(), p = b[m.f], w = W(p), cap = S.b[m.t];
+    b[m.t] = m.pr ? (w ? m.pr.toUpperCase() : m.pr) : p; b[m.f] = '';
+    if (m.ep) b[m.t + (w ? 8 : -8)] = '';
+    if (m.ca === 1) { b[m.f + 1] = b[m.f + 3]; b[m.f + 3] = ''; }
+    if (m.ca === -1) { b[m.f - 1] = b[m.f - 4]; b[m.f - 4] = ''; }
+    let cs = S.cs; for (const q of [m.f, m.t]) if (CR[q]) for (const h of CR[q]) cs = cs.replace(h, '');
+    return { b, t: w ? 'b' : 'w', cs, ep: m.dp ? (m.f + m.t) / 2 : -1, hm: (p.toLowerCase() === 'p' || cap || m.ep) ? 0 : S.hm + 1, mv: m };
+  }
+  const legal = S => { const w = S.t === 'w'; return pseudo(S).filter(m => { const n = mk(S, m); return !atk(n.b, kp(n.b, w), !w); }); };
+  // keys: Stellungen der bisherigen Partie (inklusive der aktuellen) für die Dreifach-Wiederholung
+  function info(S, keys) {
+    const w = S.t === 'w', L = legal(S), chk = atk(S.b, kp(S.b, w), !w);
+    if (!L.length) return chk ? { L, chk, end: 'Schachmatt', win: w ? 'b' : 'w', mate: 1 } : { L, chk, end: 'Patt', win: null };
+    const np = S.b.filter(p => p && p.toLowerCase() !== 'k');
+    if (!np.length || (np.length === 1 && 'nb'.includes(np[0].toLowerCase()))) return { L, chk, end: 'Remis (zu wenig Material)', win: null };
+    if (S.hm >= 100) return { L, chk, end: 'Remis (50-Züge-Regel)', win: null };
+    const k = key(S); if ((keys || []).filter(x => x === k).length >= 3) return { L, chk, end: 'Remis (Stellungswiederholung)', win: null };
+    return { L, chk };
+  }
+  return { init, pseudo, mk, legal, info, key, atk, kp, W };
+})();
+
+// ================= Alle gegen Alle: großes Brett für viele Spieler =================
+// Jeder Spieler hat 10 Figuren (König, Dame, 2 Türme, Läufer, Springer, 4 Bauern). Es gibt kein Schach: Wer den König eines anderen schlägt, wirft ihn aus dem Spiel.
+const AV = (() => {
+  const D = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]], NN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+  const SIDE_DIR = [[-1, 0], [1, 0], [0, 1], [0, -1]];     // 0 unten (zieht nach oben), 1 oben, 2 links (nach rechts), 3 rechts (nach links)
+  const BACK = ['R', 'N', 'B', 'K', 'Q', 'R'];
+  const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#d81b60', '#6d4c41', '#7cb342', '#5e35b1', '#546e7a'];
+  const o36 = i => i.toString(12), own = c => parseInt(c[1], 12);
+  function layout(np) {
+    const sides = [[], [], [], []]; for (let i = 0; i < np; i++) sides[i % 4].push(i);
+    const m = Math.max(...sides.map(s => s.length)), N = Math.max(12, 8 * m + 2);
+    const b = Array(N * N).fill(''), info = [];
+    sides.forEach((list, sd) => list.forEach((pi, j) => {
+      const c = list.length, gap = (N - 6 * c) / (c + 1), off = Math.round(gap * (j + 1) + 6 * j);
+      info[pi] = { side: sd, dir: SIDE_DIR[sd], home: sd === 0 || sd === 3 ? N - 2 : 1 };
+      for (let k = 0; k < 6; k++) {
+        const [br, bc, fr, fc] = sd === 0 ? [N - 1, off + k, N - 2, off + k] : sd === 1 ? [0, off + k, 1, off + k] : sd === 2 ? [off + k, 0, off + k, 1] : [off + k, N - 1, off + k, N - 2];
+        b[br * N + bc] = BACK[k] + o36(pi);
+        if (k >= 1 && k <= 4) b[fr * N + fc] = 'P' + o36(pi);
+      }
+    }));
+    return { N, b, info };
+  }
+  function moves(g, s) {
+    const N = g.N, b = g.b, c = b[s]; if (!c) return [];
+    const t = c[0], o = own(c), r = (s / N) | 0, q = s % N, out = [], inb = (y, x) => y >= 0 && y < N && x >= 0 && x < N;
+    const add = (y, x) => { if (!inb(y, x)) return; const d = b[y * N + x]; if (!d || own(d) !== o) out.push(y * N + x); };
+    if (t === 'P') {
+      const [dy, dx] = g.info[o].dir, y1 = r + dy, x1 = q + dx;
+      if (inb(y1, x1) && !b[y1 * N + x1]) {
+        out.push(y1 * N + x1);
+        const y2 = r + 2 * dy, x2 = q + 2 * dx;
+        if ((dy ? r : q) === g.info[o].home && inb(y2, x2) && !b[y2 * N + x2]) out.push(y2 * N + x2);
+      }
+      for (const e of [-1, 1]) { const y = dy ? y1 : r + e, x = dy ? q + e : x1; if (inb(y, x)) { const d = b[y * N + x]; if (d && own(d) !== o) out.push(y * N + x); } }
+    } else if (t === 'N') for (const [a, d] of NN) add(r + a, q + d);
+    else if (t === 'K') for (const [a, d] of D) add(r + a, q + d);
+    else for (let i = t === 'B' ? 4 : 0; i < (t === 'R' ? 4 : 8); i++) {
+      let y = r + D[i][0], x = q + D[i][1];
+      while (inb(y, x)) { const d = b[y * N + x]; if (d) { if (own(d) !== o) out.push(y * N + x); break; } out.push(y * N + x); y += D[i][0]; x += D[i][1]; }
+    }
+    return out;
+  }
+  function apply(g, from, to) {
+    const N = g.N, b = g.b, c = b[from], o = own(c), cap = b[to]; let promo = false;
+    b[to] = c; b[from] = '';
+    if (c[0] === 'P') { const [dy, dx] = g.info[o].dir, r = (to / N) | 0, q = to % N; if ((dy === -1 && r === 0) || (dy === 1 && r === N - 1) || (dx === 1 && q === N - 1) || (dx === -1 && q === 0)) { b[to] = 'Q' + c[1]; promo = true; } }
+    return { cap: cap || '', promo, killed: cap && cap[0] === 'K' ? own(cap) : -1 };
+  }
+  const eliminate = (g, o) => { for (let i = 0; i < g.b.length; i++) if (g.b[i] && own(g.b[i]) === o) g.b[i] = ''; };
+  const canMove = (g, o) => { for (let i = 0; i < g.b.length; i++) if (g.b[i] && own(g.b[i]) === o && moves(g, i).length) return true; return false; };
+  // players: [{k,n}] in Zugreihenfolge
+  function create(players) {
+    const L = layout(players.length);
+    return { N: L.N, b: L.b, info: L.info, turn: 0, over: false, winner: -1, last: null, quiet: 0, log: [],
+      players: players.map((p, i) => ({ k: p.k, n: p.n, col: COLORS[i % COLORS.length], alive: true, miss: 0 })) };
+  }
+  const alive = g => g.players.filter(p => p.alive).length;
+  // Nach einem Zug: nächsten Spieler bestimmen (wer nicht ziehen kann, wird übersprungen), Spielende prüfen
+  function advance(g) {
+    if (alive(g) <= 1) { g.over = true; g.winner = g.players.findIndex(p => p.alive); return; }
+    if (g.quiet >= 100) { g.over = true; g.winner = -1; g.log.push('Remis: 100 Züge ohne Schlagen'); return; }
+    const n = g.players.length;
+    for (let i = 1; i <= n; i++) {
+      const j = (g.turn + i) % n;
+      if (!g.players[j].alive) continue;
+      if (canMove(g, j)) { g.turn = j; return; }
+      g.log.push(g.players[j].n + ' kann nicht ziehen und setzt aus');
+    }
+    g.over = true; g.winner = -1; g.log.push('Remis: niemand kann ziehen');
+  }
+  // Zug eines Spielers ausführen (prüft alles). Gibt {err} oder {ok, cap, killed, promo}
+  function play(g, pi, from, to) {
+    if (g.over) return { err: 'Das Spiel ist vorbei.' };
+    if (g.turn !== pi || !g.players[pi].alive) return { err: 'Du bist nicht dran.' };
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= g.b.length || to >= g.b.length) return { err: 'Ungültiger Zug.' };
+    const c = g.b[from];
+    if (!c || own(c) !== pi || !moves(g, from).includes(to)) return { err: 'Dieser Zug ist nicht erlaubt.' };
+    const r = apply(g, from, to);
+    g.last = { f: from, t: to }; g.players[pi].miss = 0;
+    g.quiet = r.cap ? 0 : g.quiet + 1;
+    if (r.killed >= 0) { g.players[r.killed].alive = false; eliminate(g, r.killed); g.log.push(g.players[r.killed].n + ' wurde von ' + g.players[pi].n + ' ausgeschaltet'); }
+    advance(g);
+    return { ok: true, ...r };
+  }
+  // Spieler scheidet aus (aufgegeben, Party verlassen, zu lange nicht gezogen)
+  function drop(g, pi, why) {
+    const p = g.players[pi]; if (!p || !p.alive || g.over) return false;
+    p.alive = false; eliminate(g, pi); g.log.push(p.n + ' ' + (why || 'scheidet aus'));
+    if (g.turn === pi || alive(g) <= 1) { if (alive(g) <= 1) { g.over = true; g.winner = g.players.findIndex(q => q.alive); } else advance(g); }
+    return true;
+  }
+  return { layout, moves, create, play, drop, advance, alive, canMove, COLORS, own };
+})();
+
+// ================= Partys 2.0: Normal, Turnier, Alle gegen Alle, Team =================
+const parties = new Map();   // Code -> Party
+const games = new Map();     // Spiel-ID -> Duell oder Team-Spiel (Server prüft jeden Zug)
+const avas = new Map();      // Spiel-ID -> Alle-gegen-Alle-Spiel
+const partyOf = {};          // Spieler (klein) -> Party-Code
+const inGame = {};           // Spieler (klein) -> Spiel-ID
+const MODES = ['normal', 'tournament', 'ava', 'team'];
+const TEAM_COLORS = ['#ffffff', '#1a1a1a', '#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#d81b60'];
+const ABSENT_MS = 90000;
+const TCP = v => Math.max(1, Math.min(180, Math.round(+v) || 5));          // Bedenkzeit in Minuten, 1 bis 180
+const gid8 = () => crypto.randomBytes(4).toString('hex');
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const nameOf = k => (users[k] && users[k].name) || k, avOf = k => (users[k] && users[k].av) | 0;
+const socksOf = k => (byKey[k] || []).filter(x => x.connected !== false);
+const online = k => socksOf(k).length > 0;
+const toUser = (k, ev, d) => socksOf(k).forEach(x => x.emit(ev, d));
+const strip = o => { const c = { ...o }; delete c.t; delete c.autoT; return c; };
+const AUTO_MS = +process.env.AUTO_MS || 5000;      // Schnellstart: so lange kann der Leiter noch eingreifen
+
+function pcode() { let c; do { c = String(100000 + Math.floor(Math.random() * 900000)); } while (parties.has(c) || rooms.has(c)); return c; }
+function newParty(leader) {
+  const p = { code: pcode(), leader, mode: 'normal', members: [leader], settings: { tc: 5, auto: true, move: 60 }, pairs: [], pid: 1, tour: null,
+    team: { teams: [{ id: 'w', name: 'Team Weiß', color: '#ffffff', members: [] }, { id: 'b', name: 'Team Schwarz', color: '#1a1a1a', members: [] }], gid: null, last: null },
+    ava: { gid: null, last: null }, created: Date.now() };
+  parties.set(p.code, p); return p;
+}
+const liveGames = p => [...games.values()].filter(g => g.party === p.code && !g.over);
+// Schnellstart wie früher (zwei Spieler, Normal): nach einem kurzen Countdown geht es los. Der Leiter kann abbrechen, ein dritter Spieler bricht ihn ebenfalls ab.
+function autoCancel(p) { clearTimeout(p.autoT); p.autoT = null; p.autoAt = 0; p.pairs = p.pairs.filter(x => !(x.auto && x.st === 'plan')); }
+function autoMaybe(p) {
+  if (p.mode !== 'normal' || !p.settings.auto || p.members.length !== 2 || p.pairs.length) return;
+  const pr = { id: p.pid++, w: p.leader, b: p.members.find(x => x !== p.leader), st: 'plan', gid: null, res: null, auto: true }; p.pairs.push(pr);
+  p.autoAt = Date.now() + AUTO_MS;
+  p.autoT = setTimeout(() => {
+    p.autoT = null; p.autoAt = 0;
+    if (parties.get(p.code) === p && p.mode === 'normal' && p.settings.auto && p.members.length === 2 && p.pairs.includes(pr) && pr.st === 'plan') { const e = pairStart(p, pr); if (e) io.to('party:' + p.code).emit('party:error', { message: e }); }
+    gpush(p);
+  }, AUTO_MS);
+}
+const partyBusy = p => liveGames(p).length > 0 || !!(p.tour && !p.tour.done) || !!p.ava.gid;
+
+// ---------- Darstellung für die Spieler ----------
+function gNames(g) {
+  if (g.kind === 'team') return { w: g.tn.w, b: g.tn.b };
+  return { w: nameOf(g.pl.w), b: nameOf(g.pl.b) };
+}
+function pubParty(p) {
+  const keys = new Set([...p.members, p.leader]);
+  const add = k => { if (k) keys.add(k); };
+  p.pairs.forEach(x => { add(x.w); add(x.b); });
+  if (p.tour) { p.tour.players.forEach(add); add(p.tour.champion); p.tour.rounds.forEach(r => { add(r.bye); r.matches.forEach(m => { add(m.a); add(m.b); add(m.win); }); }); }
+  p.team.teams.forEach(t => t.members.forEach(add));
+  const names = {}; keys.forEach(k => { names[k] = nameOf(k); });
+  const a = p.ava.gid && avas.get(p.ava.gid);
+  return { code: p.code, leader: p.leader, mode: p.mode, settings: p.settings, names, auto: p.autoAt || 0,
+    members: p.members.map(k => ({ k, n: nameOf(k), a: avOf(k), on: online(k), g: inGame[k] || null })),
+    pairs: p.pairs.map(x => ({ id: x.id, w: x.w, b: x.b, st: x.st, gid: x.gid, res: x.res })),
+    tour: p.tour && { tc: p.tour.tc, players: p.tour.players, champion: p.tour.champion, done: p.tour.done, cancelled: !!p.tour.cancelled, out: p.tour.out,
+      rounds: p.tour.rounds.map(r => ({ n: r.n, bye: r.bye, matches: r.matches.map(m => ({ id: m.id, a: m.a, b: m.b, st: m.st, win: m.win, gid: m.gid, draws: m.draws, why: m.why })) })) },
+    team: { teams: p.team.teams, gid: p.team.gid, last: p.team.last },
+    ava: { gid: p.ava.gid, last: p.ava.last, live: !!(a && !a.E.over) },
+    live: liveGames(p).map(g => ({ gid: g.id, kind: g.kind, ...gNames(g), n: g.mv.length })) };
+}
+function gpush(p) { io.to('party:' + p.code).emit('party:state', pubParty(p)); saveParties(); }
+
+// ---------- Schachspiele (Duell und Team) ----------
+function mkGame(p, kind, tcMin) {
+  const ms = tcMin * 60000, g = { id: gid8(), party: p.code, kind, tc: tcMin, S: CH.init(), keys: [], mv: [], ck: { w: ms, b: ms }, turn: 'w', last: 0, over: false, res: null, t: null, tag: {} };
+  g.keys.push(CH.key(g.S)); games.set(g.id, g); return g;
+}
+const gPlayers = g => g.kind === 'team' ? [...g.team.w, ...g.team.b] : [g.pl.w, g.pl.b];
+const nextKey = (g, side) => g.team[side][g.ptr[side] % g.team[side].length];
+const nextInfo = g => g.kind === 'team' ? { w: nameOf(nextKey(g, 'w')), b: nameOf(nextKey(g, 'b')) } : null;
+const sideOf = (g, k) => g.kind === 'team' ? (g.team.w.includes(k) ? 'w' : g.team.b.includes(k) ? 'b' : null) : (g.pl.w === k ? 'w' : g.pl.b === k ? 'b' : null);
+function gSync(g) { return { mvs: g.mv, ck: clocks(g), nx: nextInfo(g) }; }
+function sendStart(g, k, resume, only) {
+  const side = sideOf(g, k), o = side === 'w' ? 'b' : 'w';
+  const d = { code: g.id, side, kind: g.kind === 'team' ? 'team' : 'pgame', tc: g.tc, ck: clocks(g), nx: nextInfo(g), mvs: resume ? g.mv : undefined };
+  if (g.kind === 'team') { d.opp = { n: g.tn[o], e: 0, a: 0 }; d.team = { w: { n: g.tn.w, col: g.tcol.w, m: g.team.w.map(nameOf) }, b: { n: g.tn.b, col: g.tcol.b, m: g.team.b.map(nameOf) } }; }
+  else { const ok = g.pl[o]; d.opp = { n: nameOf(ok), e: users[ok] ? users[ok].elo : 300, a: avOf(ok) }; }
+  (only ? [only] : socksOf(k)).forEach(x => x.emit(resume ? 'game:resume' : 'game:start', d));
+}
+function enter(g, k) {
+  inGame[k] = g.id;
+  for (const x of socksOf(k)) { if (x.data.room) leave(x); x.data.gid = g.id; x.join('g:' + g.id); }
+}
+function startDuel(p, w, b, tcMin, tag) {
+  const g = mkGame(p, 'duel', tcMin); g.pl = { w, b }; g.tag = tag || {};
+  [w, b].forEach(k => { enter(g, k); sendStart(g, k); });
+  gpush(p); return g;
+}
+function specState(g) {
+  const lm = g.mv[g.mv.length - 1];
+  return { gid: g.id, kind: g.kind, b: g.S.b, t: g.S.t, last: lm ? { f: lm.f, t: lm.t } : null, ck: clocks(g), names: gNames(g), nx: nextInfo(g), over: g.over, res: g.res, n: g.mv.length, tc: g.tc };
+}
+const specPush = g => io.to('s:' + g.id).emit('spec:state', specState(g));
+function armClock(g) { clearTimeout(g.t); if (g.over || !g.last) return; g.t = setTimeout(() => finishGame(g, g.turn === 'w' ? 'b' : 'w', 'Zeit abgelaufen'), Math.max(0, g.ck[g.turn]) + 150); }
+function finishGame(g, win, reason) {
+  if (g.over) return;
+  g.over = true; clearTimeout(g.t); g.res = { win, reason };
+  io.to('g:' + g.id).emit('game:end', { win, reason });
+  specPush(g);
+  for (const k of gPlayers(g)) { if (inGame[k] === g.id) delete inGame[k]; for (const x of socksOf(k)) if (x.data.gid === g.id) { x.data.gid = null; x.leave('g:' + g.id); } }
+  setTimeout(() => games.delete(g.id), 600000);
+  const p = parties.get(g.party); if (p) gameEnded(p, g);
+  saveParties();
+}
+function gameMove(g, s, d) {
+  const u = s.data.user; if (!u || g.over || !d || !Number.isInteger(d.from) || !Number.isInteger(d.to)) return;
+  const k = low(u), side = g.turn, who = g.kind === 'team' ? nextKey(g, side) : g.pl[side];
+  const rej = why => s.emit('game:reject', { why, ...gSync(g) });
+  if (k !== who) return rej(sideOf(g, k) ? 'Du bist nicht dran.' : 'Du spielst hier nicht mit.');
+  const pr = ['q', 'r', 'b', 'n'].includes(d.promotion) ? d.promotion : '';
+  const m = CH.legal(g.S).find(x => x.f === d.from && x.t === d.to && (x.pr || '') === pr);
+  if (!m) return rej('Dieser Zug ist nicht erlaubt.');
+  const now = Date.now();
+  if (g.last) { g.ck[side] -= now - g.last; if (g.ck[side] <= 0) { g.ck[side] = 0; return finishGame(g, side === 'w' ? 'b' : 'w', 'Zeit abgelaufen'); } }
+  g.S = CH.mk(g.S, m); g.keys.push(CH.key(g.S)); g.mv.push({ f: m.f, t: m.t, pr: m.pr || '' });
+  g.turn = g.S.t; g.last = now; if (g.kind === 'team') g.ptr[side]++;
+  const inf = CH.info(g.S, g.keys), ck = { w: Math.round(g.ck.w), b: Math.round(g.ck.b) };
+  s.to('g:' + g.id).emit('game:move', { from: m.f, to: m.t, promotion: m.pr || '', by: s.id, ck, nx: nextInfo(g) });
+  s.emit('game:clock', { ck, nx: nextInfo(g) });
+  specPush(g);
+  if (inf.end) return finishGame(g, inf.win, inf.end);
+  armClock(g); saveParties();
+}
+function gameResign(g, s) {
+  const k = s.data.user && low(s.data.user), side = sideOf(g, k);
+  if (!side || g.over || (g.kind === 'team' && g.team[side][0] !== k)) return;
+  finishGame(g, side === 'w' ? 'b' : 'w', 'Aufgegeben');
+}
+// Ein Spieler verlässt die Party mitten im Spiel
+function forfeitPlayer(p, k) {
+  const id = inGame[k]; delete inGame[k];
+  const g = id && games.get(id), a = id && avas.get(id);
+  for (const x of socksOf(k)) { x.data.gid = null; if (id) { x.leave('g:' + id); x.leave('s:' + id); } }
+  if (g && !g.over) {
+    const side = sideOf(g, k); if (!side) return;
+    if (g.kind === 'duel') return finishGame(g, side === 'w' ? 'b' : 'w', 'hat die Party verlassen');
+    g.team[side] = g.team[side].filter(x => x !== k);
+    if (!g.team[side].length) return finishGame(g, side === 'w' ? 'b' : 'w', 'Team ist leer');
+    io.to('g:' + g.id).emit('game:next', { nx: nextInfo(g) }); specPush(g);
+  } else if (a && !a.E.over) {
+    const i = a.E.players.findIndex(x => x.k === k); if (i >= 0) { AV.drop(a.E, i, 'hat die Party verlassen'); avaAfter(p, a); }
+  }
+}
+
+// ---------- Normal: Paarungen, mehrere Partien gleichzeitig ----------
+function pairStart(p, pr) {
+  if (pr.st !== 'plan') return 'Diese Partie läuft schon.';
+  for (const k of [pr.w, pr.b]) { if (!p.members.includes(k)) return nameOf(k) + ' ist nicht mehr in der Party.'; if (!online(k)) return nameOf(k) + ' ist nicht online.'; if (inGame[k]) return nameOf(k) + ' spielt gerade.'; }
+  const g = startDuel(p, pr.w, pr.b, p.settings.tc, { pair: pr.id }); pr.gid = g.id; pr.st = 'live'; return '';
+}
+function pairEnd(p, g) {
+  const pr = p.pairs.find(x => x.id === g.tag.pair); if (!pr) return;
+  pr.st = 'done'; pr.res = { win: g.res.win === 'w' ? pr.w : g.res.win === 'b' ? pr.b : null, why: g.res.reason };
+  if (p.pairs.filter(x => x.st === 'done').length > 30) p.pairs.splice(p.pairs.findIndex(x => x.st === 'done'), 1);
+}
+
+// ---------- Turnier (K.-o.) ----------
+function tourRound(p, list, first) {
+  const t = p.tour; let L = first ? shuffle([...list]) : [...list], bye = null;
+  if (L.length % 2) {                                         // ungerade Zahl: ein Freilos
+    const cand = L.filter(k => !t.hadBye.includes(k)), pool = cand.length ? cand : L;
+    bye = pool[Math.floor(Math.random() * pool.length)]; L = L.filter(k => k !== bye); t.hadBye.push(bye);
+  }
+  const matches = [];
+  for (let i = 0; i < L.length; i += 2) matches.push({ id: t.mid++, a: L[i], b: L[i + 1], gid: null, st: 'wait', win: null, draws: 0, since: Date.now(), why: '' });
+  t.rounds.push({ n: t.rounds.length + 1, matches, bye });
+}
+function tourPump(p) {
+  const t = p.tour; if (!t || t.done || t.cancelled) return;
+  const r = t.rounds[t.rounds.length - 1]; let ch = false;
+  for (const m of r.matches) {
+    if (m.st !== 'wait') continue;
+    const ao = online(m.a), bo = online(m.b);
+    if (ao && bo && !inGame[m.a] && !inGame[m.b]) { const wh = m.draws % 2 ? m.b : m.a, g = startDuel(p, wh, wh === m.a ? m.b : m.a, t.tc, { match: m.id }); m.gid = g.id; m.st = 'live'; ch = true; continue; }
+    if (Date.now() - m.since > ABSENT_MS && (!ao || !bo)) { m.win = !ao && !bo ? (Math.random() < 0.5 ? m.a : m.b) : (ao ? m.a : m.b); m.st = 'done'; m.why = 'nicht erschienen'; ch = true; }
+  }
+  if (ch) { tourAdvance(p); gpush(p); }
+}
+function tourAdvance(p) {
+  const t = p.tour; if (!t || t.done || t.cancelled) return;
+  const r = t.rounds[t.rounds.length - 1];
+  if (r.matches.some(m => m.st !== 'done')) return;
+  for (const m of r.matches) for (const k of [m.a, m.b]) if (k !== m.win && !t.out.includes(k)) t.out.push(k);
+  const winners = [...r.matches.map(m => m.win), ...(r.bye ? [r.bye] : [])].filter(k => p.members.includes(k));
+  if (winners.length <= 1) { t.champion = winners[0] || null; t.done = true; return; }
+  tourRound(p, winners, false); tourPump(p);
+}
+function tourEnd(p, g) {
+  const t = p.tour, m = t && t.rounds[t.rounds.length - 1].matches.find(x => x.id === g.tag.match); if (!m || t.cancelled) return;
+  if (!g.res.win) {                                           // Remis: neue Partie mit getauschten Farben, nach 3 Remis entscheidet das Los
+    m.draws++; m.gid = null;
+    if (m.draws >= 3) { m.win = Math.random() < 0.5 ? m.a : m.b; m.st = 'done'; m.why = 'Los nach 3 Remis'; } else { m.st = 'wait'; m.since = Date.now(); }
+  } else { m.win = g.pl[g.res.win]; m.st = 'done'; m.why = g.res.reason; }
+  tourAdvance(p); tourPump(p);
+}
+function tourLeave(p, k) {                                    // wer die Party verlässt, verliert offene Turnierspiele
+  const t = p.tour; if (!t || t.done) return;
+  const r = t.rounds[t.rounds.length - 1];
+  for (const m of r.matches) if (m.st === 'wait' && (m.a === k || m.b === k)) { m.win = m.a === k ? m.b : m.a; m.st = 'done'; m.why = 'hat die Party verlassen'; }
+  tourAdvance(p);
+}
+
+function gameEnded(p, g) {
+  if (g.tag.pair) pairEnd(p, g); else if (g.tag.match) tourEnd(p, g);
+  else if (g.kind === 'team') { p.team.gid = null; p.team.last = { win: g.res.win, why: g.res.reason, names: g.tn }; }
+  gpush(p);
+}
+
+// ---------- Team ----------
+function teamStart(p) {
+  const [tw, tb] = p.team.teams;
+  const g = mkGame(p, 'team', p.settings.tc);
+  g.team = { w: [...tw.members], b: [...tb.members] }; g.ptr = { w: 0, b: 0 }; g.tn = { w: tw.name, b: tb.name }; g.tcol = { w: tw.color, b: tb.color };
+  p.team.gid = g.id; p.team.last = null;
+  gPlayers(g).forEach(k => { enter(g, k); sendStart(g, k); });
+  gpush(p); return g;
+}
+
+// ---------- Alle gegen Alle ----------
+const avaState = a => ({ id: a.id, N: a.E.N, b: a.E.b, info: a.E.info.map(x => ({ dir: x.dir, home: x.home })), now: Date.now(), turn: a.E.turn, over: a.E.over, winner: a.E.winner, last: a.E.last, log: a.E.log.slice(-6), deadline: a.deadline, move: a.move,
+  players: a.E.players.map(x => ({ k: x.k, n: nameOf(x.k), a: avOf(x.k), col: x.col, alive: x.alive })) });
+function avaPush(a) { io.to('party:' + a.party).emit('ava:state', avaState(a)); saveParties(); }
+function avaArm(a) {
+  clearTimeout(a.t); a.deadline = 0; if (a.E.over || !a.move) return;
+  a.deadline = Date.now() + a.move * 1000;
+  a.t = setTimeout(() => { const pl = a.E.players[a.E.turn]; pl.miss++; if (pl.miss >= 2) AV.drop(a.E, a.E.turn, 'war zu lange nicht dran'); else { a.E.log.push(pl.n + ' hat zu lange gebraucht'); AV.advance(a.E); } avaAfter(parties.get(a.party), a); }, a.move * 1000 + 100);
+}
+function avaAfter(p, a) {
+  if (a.E.over) {
+    clearTimeout(a.t); a.deadline = 0;
+    a.E.players.forEach(x => { if (inGame[x.k] === a.id) delete inGame[x.k]; for (const s of socksOf(x.k)) if (s.data.gid === a.id) s.data.gid = null; });
+    if (p) { p.ava.gid = null; p.ava.last = { id: a.id, winner: a.E.winner >= 0 ? a.E.players[a.E.winner].k : null, at: Date.now() }; }
+    avaPush(a); if (p) gpush(p); setTimeout(() => avas.delete(a.id), 600000); return;
+  }
+  avaArm(a); avaPush(a);
+}
+function avaStart(p, keys, move) {
+  const order = shuffle([...keys]), E = AV.create(order.map(k => ({ k, n: nameOf(k) })));
+  const a = { id: gid8(), party: p.code, E, move, deadline: 0, t: null };
+  avas.set(a.id, a); p.ava.gid = a.id; p.ava.last = null;
+  order.forEach(k => { inGame[k] = a.id; for (const x of socksOf(k)) { if (x.data.room) leave(x); x.data.gid = a.id; } });
+  avaArm(a); avaPush(a); gpush(p); return a;
+}
+
+// ---------- Party verlassen / schließen ----------
+function partyClose(p) {
+  for (const g of liveGames(p)) { g.over = true; clearTimeout(g.t); gPlayers(g).forEach(k => delete inGame[k]); }
+  const a = p.ava.gid && avas.get(p.ava.gid); if (a) { clearTimeout(a.t); a.E.over = true; a.E.players.forEach(x => delete inGame[x.k]); }
+  parties.delete(p.code); saveParties();
+}
+function partyLeave(k, reason) {
+  const p = parties.get(partyOf[k]); delete partyOf[k];
+  if (!p) return;
+  autoCancel(p);
+  p.members = p.members.filter(x => x !== k);
+  p.pairs = p.pairs.filter(x => x.st !== 'plan' || (x.w !== k && x.b !== k));
+  p.team.teams.forEach(t => { if (!p.team.gid) t.members = t.members.filter(x => x !== k); });
+  for (const x of socksOf(k)) { x.leave('party:' + p.code); x.emit('party:gone', { why: reason || 'Du hast die Party verlassen.' }); }
+  if (!p.members.length) { forfeitPlayer(p, k); return partyClose(p); }
+  tourLeave(p, k);
+  forfeitPlayer(p, k);
+  if (p.leader === k) p.leader = p.members.find(online) || p.members[0];
+  gpush(p);
+}
+
+// ---------- Speichern der Partys (Datei oder Upstash) ----------
+const PFILE = path.join(DIR, 'parties.json'), PKEY = 'chess:parties';
+let psaved = '', ptimer = null;
+const snapshot = () => JSON.stringify({ parties: [...parties.values()].map(strip), games: [...games.values()].filter(g => !g.over).map(strip), avas: [...avas.values()].filter(a => !a.E.over).map(strip) });
+function saveParties() { clearTimeout(ptimer); ptimer = setTimeout(flushParties, 800); }
+async function flushParties() {
+  clearTimeout(ptimer);
+  const j = snapshot(); if (j === psaved) return;
+  try {
+    if (USE_UP) { if (!dbOk) throw new Error(dbError || 'Upstash nicht erreichbar'); await up(['SET', PKEY, j]); }
+    else { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(PFILE + '.tmp', j); fs.renameSync(PFILE + '.tmp', PFILE); }
+    psaved = j;
+  } catch (e) { console.error('Partys speichern fehlgeschlagen:', (e && e.message) || e); ptimer = setTimeout(flushParties, 15000); }
+}
+async function loadParties() {
+  try {
+    const j = USE_UP ? await up(['GET', PKEY]) : (fs.existsSync(PFILE) ? fs.readFileSync(PFILE, 'utf8') : null);
+    if (!j) return;
+    const d = JSON.parse(j); psaved = j;
+    for (const p of d.parties || []) { parties.set(p.code, p); p.members.forEach(k => { partyOf[k] = p.code; }); }
+    for (const g of d.games || []) { g.t = null; if (g.last) g.last = Date.now(); games.set(g.id, g); gPlayers(g).forEach(k => { inGame[k] = g.id; }); armClock(g); }   // die Zeit während des Neustarts zählt nicht
+    for (const a of d.avas || []) { a.t = null; avas.set(a.id, a); a.E.players.forEach(x => { if (x.alive) inGame[x.k] = a.id; }); avaArm(a); }
+    for (const p of parties.values()) if (p.tour && !p.tour.done) {   // Spiele, die beim Neustart nicht gerettet wurden, starten neu
+      const r = p.tour.rounds[p.tour.rounds.length - 1];
+      for (const m of r.matches) if (m.st === 'live' && !games.has(m.gid)) { m.st = 'wait'; m.gid = null; m.since = Date.now(); }
+    }
+    for (const p of parties.values()) for (const x of p.pairs) if (x.st === 'live' && !games.has(x.gid)) { x.st = 'plan'; x.gid = null; }
+  } catch (e) { console.error('Partys laden fehlgeschlagen:', (e && e.message) || e); }
+}
+
+// ---------- Ereignisse der Spieler ----------
+function leaveRooms(s) { for (const r of [...(s.rooms || s.rm || [])]) if (/^(party|g|s):/.test(r)) s.leave(r); }
+function partyEvents(s) {
+  const U = () => s.data.user, K = () => (U() ? low(U()) : null);
+  const myParty = () => (K() ? parties.get(partyOf[K()]) : null);
+  const err = m => s.emit('party:error', { message: m });
+  const lead = () => {
+    if (!K()) { err('Bitte zuerst anmelden.'); return null; }
+    const p = myParty(); if (!p) { err('Du bist in keiner Party.'); return null; }
+    if (p.leader !== K()) { err('Das darf nur der Party-Leiter.'); return null; }
+    return p;
+  };
+  s.on('party:create', () => {
+    const k = K(); if (!k) return err('Bitte zuerst anmelden.');
+    if (inGame[k]) return err('Du bist gerade in einem Spiel.');
+    if (partyOf[k]) partyLeave(k, 'Du hast eine neue Party erstellt.');
+    leave(s);
+    const p = newParty(k); partyOf[k] = p.code;
+    socksOf(k).forEach(x => x.join('party:' + p.code));
+    s.emit('party:created', { code: p.code }); gpush(p);
+  });
+  s.on('party:join', d => {
+    const k = K(); if (!k) return err('Bitte zuerst anmelden.');
+    const code = String((d && d.code) || '').trim(), p = parties.get(code);
+    if (!/^\d{6}$/.test(code) || !p) return err('Diese Party gibt es nicht.');
+    if (partyOf[k] === code) { socksOf(k).forEach(x => x.join('party:' + code)); return gpush(p); }
+    if (inGame[k]) return err('Du bist gerade in einem Spiel.');
+    if (p.members.length >= 64) return err('Die Party ist voll.');
+    if (partyOf[k]) partyLeave(k, 'Du bist einer anderen Party beigetreten.');
+    leave(s);
+    p.members.push(k); partyOf[k] = code;
+    socksOf(k).forEach(x => x.join('party:' + code));
+    if (p.members.length > 2) autoCancel(p); else autoMaybe(p);
+    gpush(p);
+  });
+  s.on('party:leave', () => { if (K() && partyOf[K()]) partyLeave(K()); });
+  s.on('party:set', d => {
+    const p = lead(); if (!p || !d) return;
+    if (d.mode && MODES.includes(d.mode) && d.mode !== p.mode) { if (partyBusy(p)) return err('Erst laufende Spiele beenden.'); autoCancel(p); p.mode = d.mode; }
+    const st = d.settings || {};
+    if (st.tc !== undefined) { if (p.tour && !p.tour.done) return err('Die Zeit lässt sich während des Turniers nicht ändern.'); p.settings.tc = TCP(st.tc); }
+    if (st.auto !== undefined) { p.settings.auto = !!st.auto; if (!p.settings.auto) autoCancel(p); else autoMaybe(p); }
+    if (st.move !== undefined) p.settings.move = [0, 30, 60, 120].includes(+st.move) ? +st.move : 60;
+    gpush(p);
+  });
+  s.on('party:kick', d => { const p = lead(); if (!p) return; const k = String((d && d.k) || ''); if (p.members.includes(k) && k !== p.leader) partyLeave(k, 'Du wurdest aus der Party entfernt.'); });
+  s.on('party:leader', d => { const p = lead(); if (!p) return; const k = String((d && d.k) || ''); if (p.members.includes(k)) { p.leader = k; gpush(p); } });
+
+  // Normal: Paarungen
+  s.on('pairs:set', d => {
+    const p = lead(); if (!p || !d || !Array.isArray(d.pairs) || p.mode !== 'normal') return;
+    autoCancel(p);
+    const used = new Set(p.pairs.filter(x => x.st === 'live').flatMap(x => [x.w, x.b])), plan = [];
+    for (const x of d.pairs.slice(0, 40)) {
+      const w = String((x && x.w) || ''), b = String((x && x.b) || '');
+      if (!w || !b || w === b || !p.members.includes(w) || !p.members.includes(b)) continue;
+      if (used.has(w) || used.has(b)) return err(nameOf(used.has(w) ? w : b) + ' ist schon eingeteilt.');
+      used.add(w); used.add(b); plan.push({ id: p.pid++, w, b, st: 'plan', gid: null, res: null });
+    }
+    p.pairs = [...p.pairs.filter(x => x.st !== 'plan'), ...plan]; gpush(p);
+  });
+  s.on('pairs:auto', () => {
+    const p = lead(); if (!p || p.mode !== 'normal') return;
+    autoCancel(p);
+    const busy = new Set(p.pairs.filter(x => x.st === 'live').flatMap(x => [x.w, x.b]));
+    const free = shuffle(p.members.filter(k => !busy.has(k) && !inGame[k])), plan = [];
+    for (let i = 0; i + 1 < free.length; i += 2) plan.push({ id: p.pid++, w: free[i], b: free[i + 1], st: 'plan', gid: null, res: null });
+    p.pairs = [...p.pairs.filter(x => x.st !== 'plan'), ...plan]; gpush(p);
+  });
+  s.on('pairs:start', d => {
+    const p = lead(); if (!p || p.mode !== 'normal') return;
+    clearTimeout(p.autoT); p.autoT = null; p.autoAt = 0; p.pairs.forEach(x => { delete x.auto; });
+    const list = d && d.id === 'all' ? p.pairs.filter(x => x.st === 'plan') : p.pairs.filter(x => x.st === 'plan' && x.id === (d && d.id));
+    const msgs = []; for (const pr of list) { const e = pairStart(p, pr); if (e) msgs.push(e); }
+    if (msgs.length) err(msgs[0]); gpush(p);
+  });
+
+  // Turnier
+  s.on('tour:start', d => {
+    const p = lead(); if (!p || p.mode !== 'tournament' || !d) return;
+    if (p.tour && !p.tour.done) return err('Es läuft schon ein Turnier.');
+    if (liveGames(p).length) return err('Erst laufende Spiele beenden.');
+    const players = [...new Set((Array.isArray(d.players) ? d.players : []).map(String))].filter(k => p.members.includes(k)).slice(0, 64);
+    if (players.length < 2) return err('Für ein Turnier braucht man mindestens 2 Spieler.');
+    const bad = players.find(k => inGame[k]); if (bad) return err(nameOf(bad) + ' spielt gerade.');
+    p.tour = { tc: TCP(d.tc !== undefined ? d.tc : p.settings.tc), players, rounds: [], hadBye: [], mid: 1, champion: null, done: false, cancelled: false, out: [] };
+    p.settings.tc = p.tour.tc;
+    tourRound(p, players, true); tourPump(p); gpush(p);
+  });
+  s.on('tour:stop', () => {
+    const p = lead(); if (!p || !p.tour || p.tour.done) return;
+    p.tour.cancelled = true; p.tour.done = true;
+    for (const g of liveGames(p)) finishGame(g, null, 'Turnier abgebrochen');
+    gpush(p);
+  });
+
+  // Team
+  s.on('team:move', d => {
+    const p = lead(); if (!p || p.mode !== 'team' || !d) return;
+    if (p.team.gid) return err('Während des Spiels kann der Leiter Spieler nur ersetzen.');
+    const k = String(d.k || ''), to = String(d.to || ''); if (!p.members.includes(k) || !['w', 'b', 'x'].includes(to)) return;
+    p.team.teams.forEach(t => { t.members = t.members.filter(x => x !== k); });
+    if (to !== 'x') p.team.teams.find(t => t.id === to).members.push(k);
+    gpush(p);
+  });
+  s.on('team:name', d => {
+    const p = lead(); if (!p || p.mode !== 'team' || !d || p.team.gid) return;
+    const t = p.team.teams.find(x => x.id === d.id), n = String(d.name || '').replace(/[<>&"']/g, '').trim().slice(0, 20);
+    if (t && n) { t.name = n; gpush(p); }
+  });
+  s.on('team:color', d => {
+    const p = lead(); if (!p || p.mode !== 'team' || !d || p.team.gid) return;
+    const t = p.team.teams.find(x => x.id === d.id); if (t && TEAM_COLORS.includes(d.color)) { t.color = d.color; gpush(p); }
+  });
+  s.on('team:start', () => {
+    const p = lead(); if (!p || p.mode !== 'team') return;
+    const cur = p.team.gid && games.get(p.team.gid); if (cur && !cur.over) return err('Das Spiel läuft schon.');
+    const [a, b] = p.team.teams; if (!a.members.length || !b.members.length) return err('In jedem Team muss mindestens ein Spieler sein.');
+    const all = [...a.members, ...b.members], bad = all.find(k => inGame[k]); if (bad) return err(nameOf(bad) + ' spielt gerade.');
+    const off = all.find(k => !online(k)); if (off) return err(nameOf(off) + ' ist nicht online.');
+    teamStart(p);
+  });
+  s.on('team:replace', d => {
+    const p = lead(); if (!p || p.mode !== 'team' || !d) return;
+    const g = p.team.gid && games.get(p.team.gid); if (!g || g.over) return err('Es läuft kein Team-Spiel.');
+    const out = String(d.out || ''), inn = String(d.in || ''), side = g.team.w.includes(out) ? 'w' : g.team.b.includes(out) ? 'b' : null;
+    if (!side || !p.members.includes(inn) || inGame[inn] || gPlayers(g).includes(inn)) return err('Dieser Ersatzspieler ist nicht möglich.');
+    g.team[side][g.team[side].indexOf(out)] = inn;
+    const tm = p.team.teams.find(t => t.id === side); tm.members = tm.members.map(x => (x === out ? inn : x));
+    delete inGame[out]; for (const x of socksOf(out)) { x.data.gid = null; x.leave('g:' + g.id); x.emit('game:left', {}); }
+    enter(g, inn); sendStart(g, inn, true);
+    io.to('g:' + g.id).emit('game:next', { nx: nextInfo(g) }); specPush(g); gpush(p);
+  });
+
+  // Alle gegen Alle
+  s.on('ava:start', d => {
+    const p = lead(); if (!p || p.mode !== 'ava') return;
+    if (p.ava.gid) return err('Das Spiel läuft schon.');
+    let keys = Array.isArray(d && d.players) ? d.players.map(String).filter(k => p.members.includes(k)) : p.members.filter(online);
+    keys = [...new Set(keys)].slice(0, 12);
+    if (keys.length < 2) return err('Für Alle gegen Alle braucht man mindestens 2 Spieler.');
+    const bad = keys.find(k => inGame[k]); if (bad) return err(nameOf(bad) + ' spielt gerade.');
+    const mv = +((d && d.move) !== undefined ? d.move : p.settings.move);
+    avaStart(p, keys, [0, 30, 60, 120].includes(mv) ? mv : 60);
+  });
+  s.on('ava:move', d => {
+    const k = K(), id = k && inGame[k], a = id && avas.get(id); if (!a || !d) return;
+    const pi = a.E.players.findIndex(x => x.k === k), r = AV.play(a.E, pi, d.from, d.to);
+    if (r.err) return s.emit('ava:reject', { why: r.err, ...avaState(a) });
+    avaAfter(parties.get(a.party), a);
+  });
+  s.on('ava:resign', () => {
+    const k = K(), id = k && inGame[k], a = id && avas.get(id); if (!a) return;
+    if (AV.drop(a.E, a.E.players.findIndex(x => x.k === k), 'hat aufgegeben')) avaAfter(parties.get(a.party), a);
+  });
+  s.on('ava:sync', () => { const p = myParty(), a = p && p.ava.gid && avas.get(p.ava.gid); if (a) s.emit('ava:state', avaState(a)); });
+
+  // Zuschauen
+  s.on('spec:join', d => {
+    const k = K(), p = myParty(), g = p && games.get(String((d && d.gid) || ''));
+    if (!g || g.party !== p.code) return err('Diese Partie gibt es nicht mehr.');
+    if (sideOf(g, k) && !g.over) return err('Du spielst in dieser Partie mit.');
+    s.join('s:' + g.id); s.emit('spec:state', specState(g));
+  });
+  s.on('spec:leave', d => { s.leave('s:' + String((d && d.gid) || '')); });
+}
+// Spieler meldet sich an (auch nach Neuladen der Seite oder Verbindungsabbruch): Party und laufendes Spiel wiederherstellen
+function partyAuthed(s, u) {
+  const k = low(u), p = parties.get(partyOf[k]); if (!p) return;
+  s.join('party:' + p.code); s.emit('party:state', pubParty(p));
+  const id = inGame[k], g = id && games.get(id);
+  if (g && !g.over) { s.data.gid = id; s.join('g:' + id); sendStart(g, k, true, s); }
+  const a = id && avas.get(id); if (a && !a.E.over) s.data.gid = id;
+  const pa = p.ava.gid && avas.get(p.ava.gid); if (pa) s.emit('ava:state', avaState(pa));
+  if (p.tour && !p.tour.done) tourPump(p);
+  gpush(p);
+}
+function partyDisconnect(s) { const u = s.data.user; if (!u) return; const k = low(u), p = parties.get(partyOf[k]); if (p && !socksOf(k).length) gpush(p); }
+setInterval(() => {
+  for (const p of parties.values()) {
+    if (p.tour && !p.tour.done) tourPump(p);
+    if (p.members.some(online)) p.idle = 0; else if (!p.idle) p.idle = Date.now(); else if (Date.now() - p.idle > 12 * 3600e3) partyClose(p);
+  }
+}, 5000);
+
+
 io.on('connection', s => {
   s.data.room = null; s.data.elo = 300;
-  s.emit('server:info', { persist: persistOK() });
+  s.emit('server:info', { persist: persistOK(), v: VERSION });
+  partyEvents(s);
   const U = () => s.data.user, room = () => rooms.get(s.data.room);
   const need = () => { if (U()) return true; s.emit('room:error', { message: 'Bitte zuerst anmelden.' }); return false; };
 
@@ -228,6 +867,7 @@ io.on('connection', s => {
     s.data.user = u; s.data.elo = u.elo;
     const k = low(u); byKey[k] = byKey[k] || []; if (!byKey[k].includes(s)) byKey[k].push(s);
     s.emit('auth:ok', { token: u.tok, profile: pub(u), shop: SHOP, cred: { salt: u.salt, hash: u.hash }, persist: persistOK(), fr: u.fr });
+    partyAuthed(s, u);
   };
 
   // ---- Konto ----
@@ -250,7 +890,7 @@ io.on('connection', s => {
     if (!u || u.tok !== (d && d.token)) return s.emit('auth:fail', { silent: true });
     ok(u);
   });
-  s.on('auth:logout', () => { leave(s); offline(s); s.data.user = null; });
+  s.on('auth:logout', () => { leave(s); offline(s); leaveRooms(s); s.data.gid = null; s.data.user = null; });
 
   // Konto nach Server-Neustart vom Gerät wiederherstellen (Name muss frei sein)
   s.on('auth:restore', d => {
@@ -281,6 +921,7 @@ io.on('connection', s => {
     const n = String((d && d.name) || '').trim(), k = n.toLowerCase(), old = low(u);
     if (!NAME_RE.test(n)) return s.emit('profile:error', { message: 'Name: 3 bis 16 Zeichen (Buchstaben, Zahlen, _ . -).' });
     if (n === u.name) return;
+    if (partyOf[old]) return s.emit('profile:error', { message: 'Verlasse zuerst deine Party, dann kannst du den Namen ändern.' });
     if (k !== old) {
       if (users[k] || ghosts[k]) return s.emit('profile:error', { message: 'Dieser Name ist schon vergeben.' });
       delete users[old]; delete saved[old]; deleted.add(old); users[k] = u;
@@ -326,6 +967,7 @@ io.on('connection', s => {
   // ---- Private Party ----
   s.on('room:create', d => {
     if (!need()) return;
+    if (inGame[low(U())]) return s.emit('room:error', { message: 'Du bist gerade in einem Party-Spiel.' });
     leave(s); s.data.elo = U().elo;
     const code = code6();
     rooms.set(code, { code, kind: 'party', tc: tcOf(d && d.tc), w: s.id, b: null, res: {} });
@@ -334,6 +976,7 @@ io.on('connection', s => {
   });
   s.on('room:join', d => {
     if (!need()) return;
+    if (inGame[low(U())]) return s.emit('room:error', { message: 'Du bist gerade in einem Party-Spiel.' });
     leave(s); s.data.elo = U().elo;
     const code = String((d && d.code) || ''), r = rooms.get(code);
     if (!/^\d{6}$/.test(code) || !r) return s.emit('room:error', { message: 'Diesen Code gibt es nicht.' });
@@ -348,6 +991,7 @@ io.on('connection', s => {
   // ---- Gegnersuche je Bedenkzeit (1, 3, 5 oder 10 Minuten), Elo-nah ----
   s.on('match:join', d => {
     if (!need()) return;
+    if (inGame[low(U())]) return s.emit('room:error', { message: 'Du bist gerade in einem Party-Spiel.' });
     leave(s); s.data.elo = U().elo;
     const tc = tcOf(d && d.tc);
     let best = -1;
@@ -362,21 +1006,36 @@ io.on('connection', s => {
 
   // ---- Im Spiel ----
   s.on('game:move', d => {
+    const pg = s.data.gid && games.get(s.data.gid); if (pg) return gameMove(pg, s, d);
     const r = room();
-    if (!r || !d || !Number.isInteger(d.from) || !Number.isInteger(d.to)) return;
+    if (!r || !d || r.over || !Number.isInteger(d.from) || !Number.isInteger(d.to)) return;
     if (d.from < 0 || d.from > 63 || d.to < 0 || d.to > 63) return;
     const promotion = ['q', 'r', 'b', 'n'].includes(d.promotion) ? d.promotion : '';
+    let ck;
+    if (r.ck) {
+      const side = s.id === r.w ? 'w' : 'b';
+      if (side !== r.turn) return;                                  // nicht dein Zug
+      const now = Date.now();
+      if (r.last) { r.ck[side] -= now - r.last; if (r.ck[side] <= 0) { r.ck[side] = 0; return flag(r, side); } }   // Zeit war schon abgelaufen
+      r.turn = side === 'w' ? 'b' : 'w'; r.last = now;
+      clearTimeout(r.t); r.t = setTimeout(() => flag(r, r.turn), r.ck[r.turn] + 150);
+      ck = { w: Math.round(r.ck.w), b: Math.round(r.ck.b) };
+    }
     r.moves = (r.moves || 0) + 1;
-    s.to(r.code).emit('game:move', { from: d.from, to: d.to, promotion, by: s.id });
+    s.to(r.code).emit('game:move', { from: d.from, to: d.to, promotion, by: s.id, ck });
+    if (ck) s.emit('game:clock', { ck });                           // auch der ziehende Spieler bekommt die genaue Zeit
   });
-  s.on('game:resign', () => { const r = room(); if (r) s.to(r.code).emit('game:resign'); });
+  s.on('game:resign', () => { const pg = s.data.gid && games.get(s.data.gid); if (pg) return gameResign(pg, s); const r = room(); if (r) { r.over = true; clearTimeout(r.t); s.to(r.code).emit('game:resign'); } });
+  s.on('ping:t', cb => { if (typeof cb !== 'function') return; const pg = s.data.gid && games.get(s.data.gid); if (pg) return cb({ t: Date.now(), ck: clocks(pg), nx: nextInfo(pg) }); const r = room(); cb({ t: Date.now(), ck: r && r.ck ? clocks(r) : null }); });   // Laufzeit messen und Uhren abgleichen
   s.on('game:look', d => {
+    const pg = s.data.gid && games.get(s.data.gid);
+    if (pg && d && U()) { const x = String(d.x || ''); return s.to('g:' + pg.id).emit('game:look', { t: Number(d.t) | 0, c: String(d.c || '').slice(0, 9), x: SHOP[x] && U().owned.includes(x) ? x : '' }); }
     const r = room(), u = U();
     if (!r || !d || !u) return;
     const x = String(d.x || '');
     s.to(r.code).emit('game:look', { t: Number(d.t) | 0, c: String(d.c || '').slice(0, 9), x: SHOP[x] && u.owned.includes(x) ? x : '' });
   });
-  s.on('game:over', d => { const r = room(); if (r) claim(r, s, d && d.res); });
+  s.on('game:over', d => { if (s.data.gid) return; const r = room(); if (r) { r.over = true; clearTimeout(r.t); claim(r, s, d && d.res); } });
 
   // ---- Freunde und Herausforderungen ----
   const sendList = () => { const u = U(); if (u) s.emit('friend:list', { list: friendRows(u), keys: u.fr }); };
@@ -397,8 +1056,8 @@ io.on('connection', s => {
     const u = U(); if (!u) return;
     const k = String((d && d.name) || '').toLowerCase(), t = users[k], res = (ok2, msg) => s.emit('invite:result', { ok: ok2, msg });
     if (!t || !u.fr.includes(k)) return res(false, 'Nur Freunde können herausgefordert werden.');
-    if (s.data.room) return res(false, 'Du bist gerade in einem Spiel.');
-    const targets = onSocks(k).filter(x => !x.data.room);
+    if (s.data.room || s.data.gid) return res(false, 'Du bist gerade in einem Spiel.');
+    const targets = onSocks(k).filter(x => !x.data.room && !x.data.gid);
     if (!targets.length) return res(false, t.name + ' ist gerade offline oder im Spiel.');
     const id = crypto.randomBytes(6).toString('hex'), tc = tcOf(d && d.tc);
     invites.set(id, { from: s.id, tk: k, tc });
@@ -412,7 +1071,7 @@ io.on('connection', s => {
     invites.delete(id);
     const a = sock(inv.from);
     if (!d.accept) return a && a.emit('invite:result', { ok: false, msg: u.name + ' hat abgelehnt.' });
-    if (!a || !a.data.user || a.data.room || s.data.room) {
+    if (!a || !a.data.user || a.data.room || s.data.room || a.data.gid || s.data.gid) {
       s.emit('invite:result', { ok: false, msg: 'Die Anfrage ist nicht mehr gültig.' });
       return a && a.emit('invite:result', { ok: false, msg: 'Die Anfrage ist nicht mehr gültig.' });
     }
@@ -420,10 +1079,10 @@ io.on('connection', s => {
     start(newRoom('friend', inv.tc, w, b));      // Freundes-Spiel: kein Elo, kein Gold
   });
 
-  s.on('disconnect', () => { leave(s); offline(s); });
+  s.on('disconnect', () => { leave(s); offline(s); partyDisconnect(s); });
 });
 
 const PORT = process.env.PORT || 3000;
-loadUsers().then(() => web.listen(PORT, () => console.log('Schach läuft auf Port ' + PORT)));
+loadUsers().then(loadParties).then(() => web.listen(PORT, () => console.log('Schach läuft auf Port ' + PORT)));
 
 module.exports = { web };
