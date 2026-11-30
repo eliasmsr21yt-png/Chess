@@ -496,7 +496,7 @@ socket.on('game:left',()=>{toast('Du wurdest im Team ersetzt.');backToParty()})}
 // ================= Änderungen: Einstellungen, Spielmenü, Admin, Freundesanfragen, drehbares Brett =================
 let showOpp=true,locRot=true,gmView='',gmRes=0,FRQ=[],FSN=[];
 try{const a=localStorage.getItem('chessOppView');if(a!==null)showOpp=a=='1';const b=localStorage.getItem('chessLocRot');if(b!==null)locRot=b=='1'}catch(x){}
-bd.parentElement.classList.add('rotw');
+$('bd').parentElement.classList.add('rotw');
 const adb=x=>x?' <span class="adb">ADMIN</span>':'';
 const setLs=(k,v)=>{try{localStorage.setItem(k,v?'1':'0')}catch(x){}};
 const trow=(t,d,on,a)=>'<div class="bxp" style="justify-content:space-between;flex-wrap:nowrap"><span><b>'+t+'</b><br><span class="bxs">'+d+'</span></span>'+chip(on?'An':'Aus',on,'data-a="'+a+'"')+'</div>';
