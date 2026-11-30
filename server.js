@@ -45,9 +45,9 @@ const SHOP = { fire: 300, bolt: 400, ice: 250, gold: 350, neon: 300, rainbow: 60
 const THI = { 5: 'lava', 6: 'storm', 7: 'night', 8: 'ocean', 9: 'forest', 10: 'rose', 11: 'galaxy' };   // Brett-Index -> Shop-Artikel
 const COMP = { win: 'loss', loss: 'win', draw: 'draw' };
 const KEY = 'chess:users';
-const VERSION = '2026-11-20-aend';
+const VERSION = '2026-11-30-aend2';
 // Admin-Konto: nur der Hash steht im Code, nicht das Passwort
-const ADMIN_SALT = '440cabe36be8390b', ADMIN_HASH = 'f18077da311796a9c04d74de5eceaa4bf4d20a3e35652ee6afc8efa3bb0d369a', ADMIN_COINS = 999999999;
+const ADMIN_SALT = '440cabe36be8390b', ADMIN_HASH = 'f18077da311796a9c04d74de5eceaa4bf4d20a3e35652ee6afc8efa3bb0d369a', ADMIN_COINS = Number.MAX_SAFE_INTEGER;
 // Unterschrift (HMAC): der Server erkennt echte, unveränderte Profile und Bestenlisten-Einträge auch nach einem Neustart.
 // Schlüssel: SESSION_SECRET oder bei Render automatisch die Service-ID (bleibt bei Neustarts gleich).
 const KSEC = clean(process.env.SESSION_SECRET) || clean(process.env.RENDER_SERVICE_ID);
@@ -73,7 +73,7 @@ async function loadUsers() {
     } else { users = JSON.parse(fs.readFileSync(FILE, 'utf8')); for (const k in users) saved[k] = JSON.stringify(users[k]); }
   } catch (e) { if (USE_UP) { dbOk = false; dbError = String((e && e.message) || e); console.error('Upstash-Fehler:', dbError); } }
 }
-function saveUsers() { clearTimeout(timer); timer = setTimeout(flush, 400); }
+function saveUsers() { clearTimeout(timer); timer = setTimeout(flush, 200); }
 async function flush() {
   clearTimeout(timer);
   if (USE_UP && !dbOk) await loadUsers();             // nach einem Fehler erst neu verbinden
@@ -391,7 +391,6 @@ const socksOf = k => (byKey[k] || []).filter(x => x.connected !== false);
 const online = k => socksOf(k).length > 0;
 const toUser = (k, ev, d) => socksOf(k).forEach(x => x.emit(ev, d));
 const strip = o => { const c = { ...o }; delete c.t; delete c.autoT; return c; };
-const AUTO_MS = +process.env.AUTO_MS || 5000;      // Schnellstart: so lange kann der Leiter noch eingreifen
 
 function pcode() { let c; do { c = String(100000 + Math.floor(Math.random() * 900000)); } while (parties.has(c) || rooms.has(c)); return c; }
 function newParty(leader) {
@@ -401,18 +400,7 @@ function newParty(leader) {
   parties.set(p.code, p); return p;
 }
 const liveGames = p => [...games.values()].filter(g => g.party === p.code && !g.over);
-// Schnellstart wie früher (zwei Spieler, Normal): nach einem kurzen Countdown geht es los. Der Leiter kann abbrechen, ein dritter Spieler bricht ihn ebenfalls ab.
-function autoCancel(p) { clearTimeout(p.autoT); p.autoT = null; p.autoAt = 0; p.pairs = p.pairs.filter(x => !(x.auto && x.st === 'plan')); }
-function autoMaybe(p) {
-  if (p.mode !== 'normal' || !p.settings.auto || p.members.length !== 2 || p.pairs.length) return;
-  const pr = { id: p.pid++, w: p.leader, b: p.members.find(x => x !== p.leader), st: 'plan', gid: null, res: null, auto: true }; p.pairs.push(pr);
-  p.autoAt = Date.now() + AUTO_MS;
-  p.autoT = setTimeout(() => {
-    p.autoT = null; p.autoAt = 0;
-    if (parties.get(p.code) === p && p.mode === 'normal' && p.settings.auto && p.members.length === 2 && p.pairs.includes(pr) && pr.st === 'plan') { const e = pairStart(p, pr); if (e) io.to('party:' + p.code).emit('party:error', { message: e }); }
-    gpush(p);
-  }, AUTO_MS);
-}
+function autoCancel(p) { clearTimeout(p.autoT); p.autoT = null; p.autoAt = 0; if (p.settings) p.settings.auto = false; p.pairs = (p.pairs || []).filter(x => !(x.auto && x.st === 'plan')); }
 const partyBusy = p => liveGames(p).length > 0 || !!(p.tour && !p.tour.done) || !!p.ava.gid;
 
 // ---------- Darstellung für die Spieler ----------
@@ -646,7 +634,7 @@ function partyLeave(k, reason) {
 const PFILE = path.join(DIR, 'parties.json'), PKEY = 'chess:parties';
 let psaved = '', ptimer = null;
 const snapshot = () => JSON.stringify({ parties: [...parties.values()].map(strip), games: [...games.values()].filter(g => !g.over).map(strip), avas: [...avas.values()].filter(a => !a.E.over).map(strip) });
-function saveParties() { clearTimeout(ptimer); ptimer = setTimeout(flushParties, 800); }
+function saveParties() { clearTimeout(ptimer); ptimer = setTimeout(flushParties, 200); }
 async function flushParties() {
   clearTimeout(ptimer);
   const j = snapshot(); if (j === psaved) return;
@@ -661,7 +649,7 @@ async function loadParties() {
     const j = USE_UP ? await up(['GET', PKEY]) : (fs.existsSync(PFILE) ? fs.readFileSync(PFILE, 'utf8') : null);
     if (!j) return;
     const d = JSON.parse(j); psaved = j;
-    for (const p of d.parties || []) { parties.set(p.code, p); p.members.forEach(k => { partyOf[k] = p.code; }); }
+    for (const p of d.parties || []) { p.settings = p.settings || { tc: 5, move: 60 }; p.pairs = Array.isArray(p.pairs) ? p.pairs : []; autoCancel(p); parties.set(p.code, p); p.members.forEach(k => { partyOf[k] = p.code; }); }
     for (const g of d.games || []) { g.t = null; if (g.last) g.last = Date.now(); games.set(g.id, g); gPlayers(g).forEach(k => { inGame[k] = g.id; }); armClock(g); }   // die Zeit während des Neustarts zählt nicht
     for (const a of d.avas || []) { a.t = null; avas.set(a.id, a); a.E.players.forEach(x => { if (x.alive) inGame[x.k] = a.id; }); avaArm(a); }
     for (const p of parties.values()) if (p.tour && !p.tour.done) {   // Spiele, die beim Neustart nicht gerettet wurden, starten neu
@@ -704,7 +692,7 @@ function partyEvents(s) {
     leave(s);
     p.members.push(k); partyOf[k] = code;
     socksOf(k).forEach(x => x.join('party:' + code));
-    if (p.members.length > 2) autoCancel(p); else autoMaybe(p);
+    autoCancel(p);
     gpush(p);
   });
   s.on('party:leave', () => { if (K() && partyOf[K()]) partyLeave(K()); });
@@ -713,7 +701,7 @@ function partyEvents(s) {
     if (d.mode && MODES.includes(d.mode) && d.mode !== p.mode) { if (partyBusy(p)) return err('Erst laufende Spiele beenden.'); autoCancel(p); p.mode = d.mode; }
     const st = d.settings || {};
     if (st.tc !== undefined) { if (p.tour && !p.tour.done) return err('Die Zeit lässt sich während des Turniers nicht ändern.'); p.settings.tc = TCP(st.tc); }
-    if (st.auto !== undefined) { p.settings.auto = !!st.auto; if (!p.settings.auto) autoCancel(p); else autoMaybe(p); }
+    if (st.auto !== undefined) { p.settings.auto = false; autoCancel(p); }
     if (st.move !== undefined) p.settings.move = [0, 30, 60, 120].includes(+st.move) ? +st.move : 60;
     gpush(p);
   });
@@ -867,7 +855,7 @@ io.on('connection', s => {
 
   const ok = u => {
     if (u.admin) { u.coins = ADMIN_COINS; u.owned = Object.keys(SHOP); }
-    u.rq = u.rq || []; if (u.fq === undefined) u.fq = true;
+    u.fr = Array.isArray(u.fr) ? u.fr : []; u.rq = Array.isArray(u.rq) ? u.rq : []; if (u.fq === undefined) u.fq = true;
     if (u.v !== 3) { if (!(u.v >= 2)) u.elo = 300; u.v = 3; u.coins = 0; u.bots = u.bots || []; u.fr = u.fr || []; u.av = u.av | 0; saveUsers(); }   // Gold startet bei 0
     s.data.user = u; s.data.elo = u.elo;
     const k = low(u); byKey[k] = byKey[k] || []; if (!byKey[k].includes(s)) byKey[k].push(s);
@@ -950,12 +938,11 @@ io.on('connection', s => {
   s.on('bot:win', d => {                         // erster Sieg gegen eine Bot-Stufe
     const u = U(), lv = Number(d && d.lv);
     if (!u || !Number.isInteger(lv) || lv < 0 || lv >= BOT_R.length) return;
-    if ((u.bots || []).includes(lv)) {                // Meister immer wieder schlagen: 10 Gold pro Sieg (höchstens alle 30 Sekunden)
-      if (lv !== BOT_R.length - 1 || (u.mt && Date.now() - u.mt < 30000)) return;
-      u.mt = Date.now(); u.coins += 10; saveUsers();
+    if ((u.bots || []).includes(lv)) {                // Wiederholte Meister-Siege geben jedes Mal 10 Münzen.
+      if (lv !== BOT_R.length - 1) return;
+      u.coins += 10; saveUsers();
       return s.emit('profile:update', { profile: pub(u), reward: { g: 10, t: 'Meister erneut besiegt' } });
     }
-    if (lv === BOT_R.length - 1) u.mt = Date.now();
     u.bots = [...(u.bots || []), lv]; u.coins += BOT_R[lv]; saveUsers();
     s.emit('profile:update', { profile: pub(u), reward: { g: BOT_R[lv], t: 'Bot Stufe ' + (lv + 1) + ' besiegt' } });
   });
@@ -1067,10 +1054,10 @@ io.on('connection', s => {
     if (!t) return err('Diesen Spieler gibt es nicht.');
     if (t === u) return err('Das bist du selbst.');
     if (u.fr.includes(k)) return err('Der Spieler ist schon in deiner Liste.');
-    if ((u.rq || []).includes(k)) { befriend(u, k); sendList(); pushList(k); return s.emit('friend:ok', { message: t.name + ' und du seid jetzt Freunde.' }); }
+    if ((u.rq || []).includes(k)) return err(t.name + ' hat dir bereits eine Anfrage geschickt. Nimm sie unter „Anfragen“ an.');
     if (u.fr.length >= 100) return err('Maximal 100 Freunde.');
-    if (t.fq === false && !t.admin) return err(t.name + ' nimmt keine Freundschaftsanfragen an.');
-    t.rq = t.rq || [];
+    if (t.fq === false) return err(t.name + ' nimmt keine Freundschaftsanfragen an.');
+    t.rq = Array.isArray(t.rq) ? t.rq : [];
     if (t.rq.includes(me)) return err('Die Anfrage an ' + t.name + ' wurde schon gesendet.');
     t.rq.push(me); saveUsers();
     socksOf(k).forEach(x => { x.emit('friend:request', { n: u.name }); x.emit('friend:refresh', {}); });
