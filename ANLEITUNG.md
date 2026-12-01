@@ -28,8 +28,10 @@ Dauerhaft geht es kostenlos mit Upstash:
 3. In Render beim Service → Environment → zwei Variablen anlegen: `UPSTASH_REDIS_REST_URL` und `UPSTASH_REDIS_REST_TOKEN`.
 Danach „Manual Deploy“ drücken. Ab dann bleiben alle Konten erhalten.
 
-## Münzen
-Start 200 Münzen, täglich +50 beim Anmelden, Online-Spiele bringen 10 bis 30 (Party 5). Preise stehen in `server.js` (SHOP).
+## Münzen und Bots
+Neue Konten starten mit 0 Münzen. Der erste Sieg gegen jede Bot-Stufe bringt eine Belohnung (20, 60, 120, 250 oder 500 Münzen). Jeder weitere Sieg gegen den Meister bringt 10 Münzen. Ein Online-Sieg bringt 50 Münzen. Preise stehen in `server.js` (SHOP).
+
+Das reservierte Konto **Admin** wird vom Server angelegt. Es hat den Admin-Titel und unbegrenzte Münzen (im Spiel als ∞ angezeigt).
 
 ## Wenn die Anmeldung hängt
 - „Server wacht gerade auf“: Der Gratis-Server schläft. Bis zu 1 Minute warten, deine Eingaben bleiben stehen.
@@ -48,6 +50,13 @@ Start 200 Münzen, täglich +50 beim Anmelden, Online-Spiele bringen 10 bis 30 (
 ## Gold, Freunde, Zeitmodi und Premove
 - **Gold:** Du startest mit 0. Ein Sieg in einem Online-Spiel gibt +50. Gegen Bots gibt es Gold beim ersten Sieg je Stufe: 20, 60, 120, 250 und 500. Party, Freundes-Spiele und lokale Spiele geben weder Gold noch Elo.
 - **Zeitmodi online:** 1, 3, 5 oder 10 Minuten pro Spieler. Die Suche paart nur gleiche Zeiten. Party und Herausforderungen nutzen die gewählte Zeit.
-- **Freunde:** Name eingeben, hinzufügen, Online-Status sehen und herausfordern (die Anfrage gilt 60 Sekunden).
+- **Freunde:** Eine Freundschaft entsteht erst, wenn die andere Person die Anfrage annimmt. In den Einstellungen kann man Anfragen ausschalten. Danach Online-Status sehen und Freunde herausfordern (die Spielanfrage gilt 60 Sekunden).
+- **Party:** Der Leiter startet Partien manuell; es gibt keinen automatischen Spielstart. Änderungen werden direkt an alle Party-Mitglieder übertragen.
+- **Lokales Spiel:** Nur die Figuren drehen sich nach jedem Zug um 180° zur aktiven Seite; Brett, Felder und Koordinaten bleiben fest. Die Option lässt sich in den Einstellungen ein- und ausschalten.
 - **Premove:** Der Knopf mit Bolzen über der Figur unter dem Brett schaltet ihn ein. Du kannst mehrere Züge vorplanen, nach jedem Gegnerzug läuft nur der erste. Mit ↶ löschst du den letzten, mit ✕ alle.
 - **Bestenliste nach Neustart:** Die Bestenliste und die Konten werden vom Server unterschrieben und auf den Geräten gesichert. Nach einem Neustart füllen sie sich wieder, sobald die Spieler zurückkommen. Das funktioniert automatisch bei Render (Variable RENDER_SERVICE_ID). Auf anderen Anbietern setze eine eigene Variable `SESSION_SECRET` mit einem langen Zufallstext. Vollständig und sofort dauerhaft ist es nur mit Upstash (siehe `/setup`).
+
+
+## Update 1. Dezember 2026
+- Online-Spiel: Figurenfarben und Brettdesign der beiden Seiten werden gegenseitig synchronisiert; Änderungen und gespeicherte Presets werden nachgeladen.
+- Party-Modus „Alle gegen Alle“: 12×12-Kreuzbrett mit 8×8-Mitte und vier 2×8-Seitenarmen. Die Ecken bleiben leer. Jede Seite startet mit 8 Bauern und 8 Grundfiguren. Farben: Blau unten, Rot links, Gelb oben, Grün rechts. Es können 2 bis 4 Spieler teilnehmen.

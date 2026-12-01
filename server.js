@@ -44,10 +44,18 @@ const SHOP = { fire: 300, bolt: 400, ice: 250, gold: 350, neon: 300, rainbow: 60
   ghost: 200, toxic: 350, sakura: 500, thunder: 900, diamond: 1500, phoenix: 5000, ocean: 250, forest: 250, rose: 300, galaxy: 1500 };
 const THI = { 5: 'lava', 6: 'storm', 7: 'night', 8: 'ocean', 9: 'forest', 10: 'rose', 11: 'galaxy' };   // Brett-Index -> Shop-Artikel
 const COMP = { win: 'loss', loss: 'win', draw: 'draw' };
+const LOOK_COLORS = new Set(['#ffffff', '#1a1a1a', '#ff1744', '#2979ff', '#00c853', '#ffd600', '#aa00ff', '#ff6d00']);
+function cleanGameLook(d, u, side) {
+  const rawT = Number(d && d.t), t0 = Number.isInteger(rawT) ? rawT : 4;
+  const t = t0 >= 0 && t0 < 12 && (!THI[t0] || (u.owned || []).includes(THI[t0])) ? t0 : 4;
+  const rawC = String((d && d.c) || '').toLowerCase(), c = LOOK_COLORS.has(rawC) ? rawC : (side === 'w' ? '#ffffff' : '#1a1a1a');
+  const rawX = String((d && d.x) || ''), x = SHOP[rawX] && (u.owned || []).includes(rawX) ? rawX : '';
+  return { t, c, x };
+}
 const KEY = 'chess:users';
-const VERSION = '2026-11-20-aend';
+const VERSION = '2026-12-01-4p-look';
 // Admin-Konto: nur der Hash steht im Code, nicht das Passwort
-const ADMIN_SALT = '440cabe36be8390b', ADMIN_HASH = 'f18077da311796a9c04d74de5eceaa4bf4d20a3e35652ee6afc8efa3bb0d369a', ADMIN_COINS = 999999999;
+const ADMIN_SALT = '440cabe36be8390b', ADMIN_HASH = 'f18077da311796a9c04d74de5eceaa4bf4d20a3e35652ee6afc8efa3bb0d369a', ADMIN_COINS = Number.MAX_SAFE_INTEGER;
 // Unterschrift (HMAC): der Server erkennt echte, unveränderte Profile und Bestenlisten-Einträge auch nach einem Neustart.
 // Schlüssel: SESSION_SECRET oder bei Render automatisch die Service-ID (bleibt bei Neustarts gleich).
 const KSEC = clean(process.env.SESSION_SECRET) || clean(process.env.RENDER_SERVICE_ID);
@@ -73,7 +81,7 @@ async function loadUsers() {
     } else { users = JSON.parse(fs.readFileSync(FILE, 'utf8')); for (const k in users) saved[k] = JSON.stringify(users[k]); }
   } catch (e) { if (USE_UP) { dbOk = false; dbError = String((e && e.message) || e); console.error('Upstash-Fehler:', dbError); } }
 }
-function saveUsers() { clearTimeout(timer); timer = setTimeout(flush, 400); }
+function saveUsers() { clearTimeout(timer); timer = setTimeout(flush, 200); }
 async function flush() {
   clearTimeout(timer);
   if (USE_UP && !dbOk) await loadUsers();             // nach einem Fehler erst neu verbinden
@@ -154,8 +162,8 @@ function start(r) {
   if (!a || !b) return;
   const ms = (r.tc || 5) * 60000;
   r.ck = { w: ms, b: ms }; r.turn = 'w'; r.last = 0; r.over = false;   // die Uhr startet nach dem ersten Zug von Weiß
-  a.emit('game:start', { code: r.code, side: 'w', kind: r.kind, tc: r.tc || 5, opp: { e: b.data.elo, n: nm(b), a: av(b), adm: admS(b) } });
-  b.emit('game:start', { code: r.code, side: 'b', kind: r.kind, tc: r.tc || 5, opp: { e: a.data.elo, n: nm(a), a: av(a), adm: admS(a) } });
+  a.emit('game:start', { code: r.code, side: 'w', kind: r.kind, tc: r.tc || 5, look: r.looks && r.looks.b || null, opp: { e: b.data.elo, n: nm(b), a: av(b), adm: admS(b) } });
+  b.emit('game:start', { code: r.code, side: 'b', kind: r.kind, tc: r.tc || 5, look: r.looks && r.looks.w || null, opp: { e: a.data.elo, n: nm(a), a: av(a), adm: admS(a) } });
 }
 
 // Wertung: Elo und Münzen nur, wenn beide Spieler dasselbe Ergebnis melden (oder einer das Spiel verlässt)
@@ -210,7 +218,7 @@ const offline = s => { const u = s.data.user; if (!u) return; const a = byKey[lo
 const friendRows = u => (u.fr || []).map(k => { const f = users[k]; if (!f) return null; const so = onSocks(k); return { n: f.name, e: f.elo, a: f.av | 0, adm: !!f.admin, on: so.length > 0, busy: so.length > 0 && so.every(x => x.data.room || x.data.gid) }; }).filter(Boolean);
 function newRoom(kind, tc, a, b) {
   const code = code6();
-  rooms.set(code, { code, kind, tc, w: a.id, b: b.id, res: {}, e: { [a.id]: a.data.elo, [b.id]: b.data.elo }, u: { [a.id]: a.data.user, [b.id]: b.data.user } });
+  rooms.set(code, { code, kind, tc, w: a.id, b: b.id, res: {}, looks: {}, e: { [a.id]: a.data.elo, [b.id]: b.data.elo }, u: { [a.id]: a.data.user, [b.id]: b.data.user } });
   for (const x of [a, b]) { x.data.room = code; x.join(code); }
   return rooms.get(code);
 }
@@ -279,65 +287,107 @@ const CH = (() => {
   return { init, pseudo, mk, legal, info, key, atk, kp, W };
 })();
 
-// ================= Alle gegen Alle: großes Brett für viele Spieler =================
-// Jeder Spieler hat 10 Figuren (König, Dame, 2 Türme, Läufer, Springer, 4 Bauern). Es gibt kein Schach: Wer den König eines anderen schlägt, wirft ihn aus dem Spiel.
+// ================= Alle gegen Alle: Vier-Spieler-Kreuzbrett =================
+// Jeder Spieler hat 16 Figuren (8 Grundfiguren und 8 Bauern). Es gibt kein Schach: Wer den König eines anderen schlägt, wirft ihn aus dem Spiel.
 const AV = (() => {
-  const D = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]], NN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
-  const SIDE_DIR = [[-1, 0], [1, 0], [0, 1], [0, -1]];     // 0 unten (zieht nach oben), 1 oben, 2 links (nach rechts), 3 rechts (nach links)
-  const BACK = ['R', 'N', 'B', 'K', 'Q', 'R'];
-  const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#d81b60', '#6d4c41', '#7cb342', '#5e35b1', '#546e7a'];
+  // 4-Spieler-Schach wie auf der Vorlage: 12x12-Kreuzbrett, vier Eckbereiche bleiben leer.
+  // Sitzreihenfolge und Farben: Blau unten, Rot links, Gelb oben, Grün rechts.
+  const D = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+  const NN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+  const N = 12;
+  const BACK = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+  const SEATS = [
+    { name: 'Unten', dir: [-1, 0], home: 10, promo: 2, color: '#1746b8' }, // Blau
+    { name: 'Links', dir: [0, 1], home: 1, promo: 9, color: '#e53935' },  // Rot
+    { name: 'Oben', dir: [1, 0], home: 1, promo: 9, color: '#f4c430' },   // Gelb
+    { name: 'Rechts', dir: [0, -1], home: 10, promo: 2, color: '#00bd63' } // Grün
+  ];
+  const SEATS_FOR_COUNT = { 2: [0, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3] };
   const o36 = i => i.toString(12), own = c => parseInt(c[1], 12);
-  function layout(np) {
-    const sides = [[], [], [], []]; for (let i = 0; i < np; i++) sides[i % 4].push(i);
-    const m = Math.max(...sides.map(s => s.length)), N = Math.max(12, 8 * m + 2);
+  const playable = (r, c) => r >= 0 && r < N && c >= 0 && c < N && ((r >= 2 && r <= 9) || (c >= 2 && c <= 9));
+
+  function layout(players) {
+    if (!Array.isArray(players) || players.length < 2 || players.length > 4) throw new Error('Das Kreuzbrett ist für 2 bis 4 Spieler ausgelegt.');
+    const seats = SEATS_FOR_COUNT[players.length];
     const b = Array(N * N).fill(''), info = [];
-    sides.forEach((list, sd) => list.forEach((pi, j) => {
-      const c = list.length, gap = (N - 6 * c) / (c + 1), off = Math.round(gap * (j + 1) + 6 * j);
-      info[pi] = { side: sd, dir: SIDE_DIR[sd], home: sd === 0 || sd === 3 ? N - 2 : 1 };
-      for (let k = 0; k < 6; k++) {
-        const [br, bc, fr, fc] = sd === 0 ? [N - 1, off + k, N - 2, off + k] : sd === 1 ? [0, off + k, 1, off + k] : sd === 2 ? [off + k, 0, off + k, 1] : [off + k, N - 1, off + k, N - 2];
+    players.forEach((p, pi) => {
+      const seat = seats[pi], cfg = SEATS[seat];
+      info[pi] = { seat, side: seat, dir: cfg.dir, home: cfg.home, promo: cfg.promo };
+      for (let k = 0; k < 8; k++) {
+        let br, bc, pr, pc;
+        if (seat === 0) {          // unten, zieht nach oben
+          br = 11; bc = 2 + k; pr = 10; pc = 2 + k;
+        } else if (seat === 1) {   // links, zieht nach rechts
+          br = 2 + k; bc = 0; pr = 2 + k; pc = 1;
+        } else if (seat === 2) {   // oben, zieht nach unten; Aufstellung aus Sicht des Spielers gespiegelt
+          br = 0; bc = 9 - k; pr = 1; pc = 9 - k;
+        } else {                  // rechts, zieht nach links; Aufstellung aus Sicht des Spielers gespiegelt
+          br = 9 - k; bc = 11; pr = 9 - k; pc = 10;
+        }
         b[br * N + bc] = BACK[k] + o36(pi);
-        if (k >= 1 && k <= 4) b[fr * N + fc] = 'P' + o36(pi);
+        b[pr * N + pc] = 'P' + o36(pi);
       }
-    }));
-    return { N, b, info };
+    });
+    return { N, b, info, shape: 'cross' };
   }
+
   function moves(g, s) {
-    const N = g.N, b = g.b, c = b[s]; if (!c) return [];
-    const t = c[0], o = own(c), r = (s / N) | 0, q = s % N, out = [], inb = (y, x) => y >= 0 && y < N && x >= 0 && x < N;
-    const add = (y, x) => { if (!inb(y, x)) return; const d = b[y * N + x]; if (!d || own(d) !== o) out.push(y * N + x); };
+    const n = g.N, b = g.b, c = b[s]; if (!c) return [];
+    const t = c[0], o = own(c), r = (s / n) | 0, q = s % n, out = [];
+    const inb = (y, x) => playable(y, x);
+    const add = (y, x) => {
+      if (!inb(y, x)) return;
+      const d = b[y * n + x];
+      if (!d || own(d) !== o) out.push(y * n + x);
+    };
     if (t === 'P') {
       const [dy, dx] = g.info[o].dir, y1 = r + dy, x1 = q + dx;
-      if (inb(y1, x1) && !b[y1 * N + x1]) {
-        out.push(y1 * N + x1);
+      if (inb(y1, x1) && !b[y1 * n + x1]) {
+        out.push(y1 * n + x1);
         const y2 = r + 2 * dy, x2 = q + 2 * dx;
-        if ((dy ? r : q) === g.info[o].home && inb(y2, x2) && !b[y2 * N + x2]) out.push(y2 * N + x2);
+        if ((dy ? r : q) === g.info[o].home && inb(y2, x2) && !b[y2 * n + x2]) out.push(y2 * n + x2);
       }
-      for (const e of [-1, 1]) { const y = dy ? y1 : r + e, x = dy ? q + e : x1; if (inb(y, x)) { const d = b[y * N + x]; if (d && own(d) !== o) out.push(y * N + x); } }
-    } else if (t === 'N') for (const [a, d] of NN) add(r + a, q + d);
-    else if (t === 'K') for (const [a, d] of D) add(r + a, q + d);
-    else for (let i = t === 'B' ? 4 : 0; i < (t === 'R' ? 4 : 8); i++) {
-      let y = r + D[i][0], x = q + D[i][1];
-      while (inb(y, x)) { const d = b[y * N + x]; if (d) { if (own(d) !== o) out.push(y * N + x); break; } out.push(y * N + x); y += D[i][0]; x += D[i][1]; }
+      for (const e of [-1, 1]) {
+        const y = dy ? y1 : r + e, x = dy ? q + e : x1;
+        if (inb(y, x)) { const d = b[y * n + x]; if (d && own(d) !== o) out.push(y * n + x); }
+      }
+    } else if (t === 'N') {
+      for (const [a, d] of NN) add(r + a, q + d);
+    } else if (t === 'K') {
+      for (const [a, d] of D) add(r + a, q + d);
+    } else {
+      for (let i = t === 'B' ? 4 : 0; i < (t === 'R' ? 4 : 8); i++) {
+        let y = r + D[i][0], x = q + D[i][1];
+        while (inb(y, x)) {
+          const d = b[y * n + x];
+          if (d) { if (own(d) !== o) out.push(y * n + x); break; }
+          out.push(y * n + x); y += D[i][0]; x += D[i][1];
+        }
+      }
     }
     return out;
   }
+
   function apply(g, from, to) {
-    const N = g.N, b = g.b, c = b[from], o = own(c), cap = b[to]; let promo = false;
+    const n = g.N, b = g.b, c = b[from], o = own(c), cap = b[to];
     b[to] = c; b[from] = '';
-    if (c[0] === 'P') { const [dy, dx] = g.info[o].dir, r = (to / N) | 0, q = to % N; if ((dy === -1 && r === 0) || (dy === 1 && r === N - 1) || (dx === 1 && q === N - 1) || (dx === -1 && q === 0)) { b[to] = 'Q' + c[1]; promo = true; } }
+    let promo = false;
+    if (c[0] === 'P') {
+      const cfg = g.info[o], r = (to / n) | 0, q = to % n;
+      const reached = cfg.dir[0] ? r === cfg.promo : q === cfg.promo;
+      if (reached) { b[to] = 'Q' + c[1]; promo = true; }
+    }
     return { cap: cap || '', promo, killed: cap && cap[0] === 'K' ? own(cap) : -1 };
   }
   const eliminate = (g, o) => { for (let i = 0; i < g.b.length; i++) if (g.b[i] && own(g.b[i]) === o) g.b[i] = ''; };
   const canMove = (g, o) => { for (let i = 0; i < g.b.length; i++) if (g.b[i] && own(g.b[i]) === o && moves(g, i).length) return true; return false; };
-  // players: [{k,n}] in Zugreihenfolge
+
   function create(players) {
-    const L = layout(players.length);
-    return { N: L.N, b: L.b, info: L.info, turn: 0, over: false, winner: -1, last: null, quiet: 0, log: [],
-      players: players.map((p, i) => ({ k: p.k, n: p.n, col: COLORS[i % COLORS.length], alive: true, miss: 0 })) };
+    const L = layout(players);
+    return { N: L.N, b: L.b, info: L.info, shape: L.shape, turn: 0, over: false, winner: -1, last: null, quiet: 0, log: [],
+      players: players.map((p, i) => ({ k: p.k, n: p.n, seat: L.info[i].seat, col: SEATS[L.info[i].seat].color, alive: true, miss: 0 })) };
   }
   const alive = g => g.players.filter(p => p.alive).length;
-  // Nach einem Zug: nächsten Spieler bestimmen (wer nicht ziehen kann, wird übersprungen), Spielende prüfen
   function advance(g) {
     if (alive(g) <= 1) { g.over = true; g.winner = g.players.findIndex(p => p.alive); return; }
     if (g.quiet >= 100) { g.over = true; g.winner = -1; g.log.push('Remis: 100 Züge ohne Schlagen'); return; }
@@ -350,7 +400,6 @@ const AV = (() => {
     }
     g.over = true; g.winner = -1; g.log.push('Remis: niemand kann ziehen');
   }
-  // Zug eines Spielers ausführen (prüft alles). Gibt {err} oder {ok, cap, killed, promo}
   function play(g, pi, from, to) {
     if (g.over) return { err: 'Das Spiel ist vorbei.' };
     if (g.turn !== pi || !g.players[pi].alive) return { err: 'Du bist nicht dran.' };
@@ -364,14 +413,13 @@ const AV = (() => {
     advance(g);
     return { ok: true, ...r };
   }
-  // Spieler scheidet aus (aufgegeben, Party verlassen, zu lange nicht gezogen)
   function drop(g, pi, why) {
     const p = g.players[pi]; if (!p || !p.alive || g.over) return false;
     p.alive = false; eliminate(g, pi); g.log.push(p.n + ' ' + (why || 'scheidet aus'));
     if (g.turn === pi || alive(g) <= 1) { if (alive(g) <= 1) { g.over = true; g.winner = g.players.findIndex(q => q.alive); } else advance(g); }
     return true;
   }
-  return { layout, moves, create, play, drop, advance, alive, canMove, COLORS, own };
+  return { layout, moves, create, play, drop, advance, alive, canMove, own, playable, SEATS };
 })();
 
 // ================= Partys 2.0: Normal, Turnier, Alle gegen Alle, Team =================
@@ -391,7 +439,6 @@ const socksOf = k => (byKey[k] || []).filter(x => x.connected !== false);
 const online = k => socksOf(k).length > 0;
 const toUser = (k, ev, d) => socksOf(k).forEach(x => x.emit(ev, d));
 const strip = o => { const c = { ...o }; delete c.t; delete c.autoT; return c; };
-const AUTO_MS = +process.env.AUTO_MS || 5000;      // Schnellstart: so lange kann der Leiter noch eingreifen
 
 function pcode() { let c; do { c = String(100000 + Math.floor(Math.random() * 900000)); } while (parties.has(c) || rooms.has(c)); return c; }
 function newParty(leader) {
@@ -401,18 +448,7 @@ function newParty(leader) {
   parties.set(p.code, p); return p;
 }
 const liveGames = p => [...games.values()].filter(g => g.party === p.code && !g.over);
-// Schnellstart wie früher (zwei Spieler, Normal): nach einem kurzen Countdown geht es los. Der Leiter kann abbrechen, ein dritter Spieler bricht ihn ebenfalls ab.
-function autoCancel(p) { clearTimeout(p.autoT); p.autoT = null; p.autoAt = 0; p.pairs = p.pairs.filter(x => !(x.auto && x.st === 'plan')); }
-function autoMaybe(p) {
-  if (p.mode !== 'normal' || !p.settings.auto || p.members.length !== 2 || p.pairs.length) return;
-  const pr = { id: p.pid++, w: p.leader, b: p.members.find(x => x !== p.leader), st: 'plan', gid: null, res: null, auto: true }; p.pairs.push(pr);
-  p.autoAt = Date.now() + AUTO_MS;
-  p.autoT = setTimeout(() => {
-    p.autoT = null; p.autoAt = 0;
-    if (parties.get(p.code) === p && p.mode === 'normal' && p.settings.auto && p.members.length === 2 && p.pairs.includes(pr) && pr.st === 'plan') { const e = pairStart(p, pr); if (e) io.to('party:' + p.code).emit('party:error', { message: e }); }
-    gpush(p);
-  }, AUTO_MS);
-}
+function autoCancel(p) { clearTimeout(p.autoT); p.autoT = null; p.autoAt = 0; if (p.settings) p.settings.auto = false; p.pairs = (p.pairs || []).filter(x => !(x.auto && x.st === 'plan')); }
 const partyBusy = p => liveGames(p).length > 0 || !!(p.tour && !p.tour.done) || !!p.ava.gid;
 
 // ---------- Darstellung für die Spieler ----------
@@ -441,7 +477,7 @@ function gpush(p) { io.to('party:' + p.code).emit('party:state', pubParty(p)); s
 
 // ---------- Schachspiele (Duell und Team) ----------
 function mkGame(p, kind, tcMin) {
-  const ms = tcMin * 60000, g = { id: gid8(), party: p.code, kind, tc: tcMin, S: CH.init(), keys: [], mv: [], ck: { w: ms, b: ms }, turn: 'w', last: 0, over: false, res: null, t: null, tag: {} };
+  const ms = tcMin * 60000, g = { id: gid8(), party: p.code, kind, tc: tcMin, S: CH.init(), keys: [], mv: [], ck: { w: ms, b: ms }, turn: 'w', last: 0, over: false, res: null, t: null, tag: {}, looks: {} };
   g.keys.push(CH.key(g.S)); games.set(g.id, g); return g;
 }
 const gPlayers = g => g.kind === 'team' ? [...g.team.w, ...g.team.b] : [g.pl.w, g.pl.b];
@@ -451,7 +487,7 @@ const sideOf = (g, k) => g.kind === 'team' ? (g.team.w.includes(k) ? 'w' : g.tea
 function gSync(g) { return { mvs: g.mv, ck: clocks(g), nx: nextInfo(g) }; }
 function sendStart(g, k, resume, only) {
   const side = sideOf(g, k), o = side === 'w' ? 'b' : 'w';
-  const d = { code: g.id, side, kind: g.kind === 'team' ? 'team' : 'pgame', tc: g.tc, ck: clocks(g), nx: nextInfo(g), mvs: resume ? g.mv : undefined };
+  const d = { code: g.id, side, kind: g.kind === 'team' ? 'team' : 'pgame', tc: g.tc, ck: clocks(g), nx: nextInfo(g), mvs: resume ? g.mv : undefined, look: g.looks && g.looks[o] || null };
   if (g.kind === 'team') { d.opp = { n: g.tn[o], e: 0, a: 0 }; d.team = { w: { n: g.tn.w, col: g.tcol.w, m: g.team.w.map(nameOf) }, b: { n: g.tn.b, col: g.tcol.b, m: g.team.b.map(nameOf) } }; }
   else { const ok = g.pl[o]; d.opp = { n: nameOf(ok), e: users[ok] ? users[ok].elo : 300, a: avOf(ok), adm: admK(ok) }; }
   (only ? [only] : socksOf(k)).forEach(x => x.emit(resume ? 'game:resume' : 'game:start', d));
@@ -596,8 +632,8 @@ function teamStart(p) {
 }
 
 // ---------- Alle gegen Alle ----------
-const avaState = a => ({ id: a.id, N: a.E.N, b: a.E.b, info: a.E.info.map(x => ({ dir: x.dir, home: x.home })), now: Date.now(), turn: a.E.turn, over: a.E.over, winner: a.E.winner, last: a.E.last, log: a.E.log.slice(-6), deadline: a.deadline, move: a.move,
-  players: a.E.players.map(x => ({ k: x.k, n: nameOf(x.k), a: avOf(x.k), col: x.col, alive: x.alive })) });
+const avaState = a => ({ id: a.id, N: a.E.N, shape: a.E.shape || 'cross', b: a.E.b, info: a.E.info.map(x => ({ seat: x.seat, dir: x.dir, home: x.home, promo: x.promo })), now: Date.now(), turn: a.E.turn, over: a.E.over, winner: a.E.winner, last: a.E.last, log: a.E.log.slice(-6), deadline: a.deadline, move: a.move,
+  players: a.E.players.map(x => ({ k: x.k, n: nameOf(x.k), a: avOf(x.k), seat: x.seat, col: x.col, alive: x.alive })) });
 function avaPush(a) { io.to('party:' + a.party).emit('ava:state', avaState(a)); saveParties(); }
 function avaArm(a) {
   clearTimeout(a.t); a.deadline = 0; if (a.E.over || !a.move) return;
@@ -646,7 +682,7 @@ function partyLeave(k, reason) {
 const PFILE = path.join(DIR, 'parties.json'), PKEY = 'chess:parties';
 let psaved = '', ptimer = null;
 const snapshot = () => JSON.stringify({ parties: [...parties.values()].map(strip), games: [...games.values()].filter(g => !g.over).map(strip), avas: [...avas.values()].filter(a => !a.E.over).map(strip) });
-function saveParties() { clearTimeout(ptimer); ptimer = setTimeout(flushParties, 800); }
+function saveParties() { clearTimeout(ptimer); ptimer = setTimeout(flushParties, 200); }
 async function flushParties() {
   clearTimeout(ptimer);
   const j = snapshot(); if (j === psaved) return;
@@ -661,7 +697,7 @@ async function loadParties() {
     const j = USE_UP ? await up(['GET', PKEY]) : (fs.existsSync(PFILE) ? fs.readFileSync(PFILE, 'utf8') : null);
     if (!j) return;
     const d = JSON.parse(j); psaved = j;
-    for (const p of d.parties || []) { parties.set(p.code, p); p.members.forEach(k => { partyOf[k] = p.code; }); }
+    for (const p of d.parties || []) { p.settings = p.settings || { tc: 5, move: 60 }; p.pairs = Array.isArray(p.pairs) ? p.pairs : []; autoCancel(p); parties.set(p.code, p); p.members.forEach(k => { partyOf[k] = p.code; }); }
     for (const g of d.games || []) { g.t = null; if (g.last) g.last = Date.now(); games.set(g.id, g); gPlayers(g).forEach(k => { inGame[k] = g.id; }); armClock(g); }   // die Zeit während des Neustarts zählt nicht
     for (const a of d.avas || []) { a.t = null; avas.set(a.id, a); a.E.players.forEach(x => { if (x.alive) inGame[x.k] = a.id; }); avaArm(a); }
     for (const p of parties.values()) if (p.tour && !p.tour.done) {   // Spiele, die beim Neustart nicht gerettet wurden, starten neu
@@ -704,7 +740,7 @@ function partyEvents(s) {
     leave(s);
     p.members.push(k); partyOf[k] = code;
     socksOf(k).forEach(x => x.join('party:' + code));
-    if (p.members.length > 2) autoCancel(p); else autoMaybe(p);
+    autoCancel(p);
     gpush(p);
   });
   s.on('party:leave', () => { if (K() && partyOf[K()]) partyLeave(K()); });
@@ -713,7 +749,7 @@ function partyEvents(s) {
     if (d.mode && MODES.includes(d.mode) && d.mode !== p.mode) { if (partyBusy(p)) return err('Erst laufende Spiele beenden.'); autoCancel(p); p.mode = d.mode; }
     const st = d.settings || {};
     if (st.tc !== undefined) { if (p.tour && !p.tour.done) return err('Die Zeit lässt sich während des Turniers nicht ändern.'); p.settings.tc = TCP(st.tc); }
-    if (st.auto !== undefined) { p.settings.auto = !!st.auto; if (!p.settings.auto) autoCancel(p); else autoMaybe(p); }
+    if (st.auto !== undefined) { p.settings.auto = false; autoCancel(p); }
     if (st.move !== undefined) p.settings.move = [0, 30, 60, 120].includes(+st.move) ? +st.move : 60;
     gpush(p);
   });
@@ -811,8 +847,9 @@ function partyEvents(s) {
     const p = lead(); if (!p || p.mode !== 'ava') return;
     if (p.ava.gid) return err('Das Spiel läuft schon.');
     let keys = Array.isArray(d && d.players) ? d.players.map(String).filter(k => p.members.includes(k)) : p.members.filter(online);
-    keys = [...new Set(keys)].slice(0, 12);
+    keys = [...new Set(keys)];
     if (keys.length < 2) return err('Für Alle gegen Alle braucht man mindestens 2 Spieler.');
+    if (keys.length > 4) return err('Das Vier-Spieler-Brett unterstützt maximal 4 Teilnehmer.');
     const bad = keys.find(k => inGame[k]); if (bad) return err(nameOf(bad) + ' spielt gerade.');
     const mv = +((d && d.move) !== undefined ? d.move : p.settings.move);
     avaStart(p, keys, [0, 30, 60, 120].includes(mv) ? mv : 60);
@@ -867,7 +904,7 @@ io.on('connection', s => {
 
   const ok = u => {
     if (u.admin) { u.coins = ADMIN_COINS; u.owned = Object.keys(SHOP); }
-    u.rq = u.rq || []; if (u.fq === undefined) u.fq = true;
+    u.fr = Array.isArray(u.fr) ? u.fr : []; u.rq = Array.isArray(u.rq) ? u.rq : []; if (u.fq === undefined) u.fq = true;
     if (u.v !== 3) { if (!(u.v >= 2)) u.elo = 300; u.v = 3; u.coins = 0; u.bots = u.bots || []; u.fr = u.fr || []; u.av = u.av | 0; saveUsers(); }   // Gold startet bei 0
     s.data.user = u; s.data.elo = u.elo;
     const k = low(u); byKey[k] = byKey[k] || []; if (!byKey[k].includes(s)) byKey[k].push(s);
@@ -950,12 +987,11 @@ io.on('connection', s => {
   s.on('bot:win', d => {                         // erster Sieg gegen eine Bot-Stufe
     const u = U(), lv = Number(d && d.lv);
     if (!u || !Number.isInteger(lv) || lv < 0 || lv >= BOT_R.length) return;
-    if ((u.bots || []).includes(lv)) {                // Meister immer wieder schlagen: 10 Gold pro Sieg (höchstens alle 30 Sekunden)
-      if (lv !== BOT_R.length - 1 || (u.mt && Date.now() - u.mt < 30000)) return;
-      u.mt = Date.now(); u.coins += 10; saveUsers();
+    if ((u.bots || []).includes(lv)) {                // Wiederholte Meister-Siege geben jedes Mal 10 Münzen.
+      if (lv !== BOT_R.length - 1) return;
+      u.coins += 10; saveUsers();
       return s.emit('profile:update', { profile: pub(u), reward: { g: 10, t: 'Meister erneut besiegt' } });
     }
-    if (lv === BOT_R.length - 1) u.mt = Date.now();
     u.bots = [...(u.bots || []), lv]; u.coins += BOT_R[lv]; saveUsers();
     s.emit('profile:update', { profile: pub(u), reward: { g: BOT_R[lv], t: 'Bot Stufe ' + (lv + 1) + ' besiegt' } });
   });
@@ -1041,13 +1077,24 @@ io.on('connection', s => {
   s.on('game:resign', () => { const pg = s.data.gid && games.get(s.data.gid); if (pg) return gameResign(pg, s); const r = room(); if (r) { r.over = true; clearTimeout(r.t); s.to(r.code).emit('game:resign'); } });
   s.on('ping:t', cb => { if (typeof cb !== 'function') return; const pg = s.data.gid && games.get(s.data.gid); if (pg) return cb({ t: Date.now(), ck: clocks(pg), nx: nextInfo(pg) }); const r = room(); cb({ t: Date.now(), ck: r && r.ck ? clocks(r) : null }); });   // Laufzeit messen und Uhren abgleichen
   s.on('game:look', d => {
+    const u = U(); if (!u || !d) return;
     const pg = s.data.gid && games.get(s.data.gid);
-    if (pg && d && U()) { const x = String(d.x || ''); const t1 = Number(d.t) | 0, need1 = THI[t1]; return s.to('g:' + pg.id).emit('game:look', { t: need1 && !U().owned.includes(need1) ? 4 : t1, c: String(d.c || '').slice(0, 9), x: SHOP[x] && U().owned.includes(x) ? x : '' }); }
-    const r = room(), u = U();
-    if (!r || !d || !u) return;
-    const x = String(d.x || '');
-    const t0 = Number(d.t) | 0, need = THI[t0];
-    s.to(r.code).emit('game:look', { t: need && !u.owned.includes(need) ? 4 : t0, c: String(d.c || '').slice(0, 9), x: SHOP[x] && u.owned.includes(x) ? x : '' });
+    if (pg) {
+      const side = sideOf(pg, low(u)); if (!side) return;
+      const other = side === 'w' ? 'b' : 'w';
+      const look = cleanGameLook(d, u, side);
+      pg.looks = pg.looks || {}; pg.looks[side] = look;
+      s.to('g:' + pg.id).emit('game:look', look);
+      if (pg.looks[other]) s.emit('game:look', pg.looks[other]);
+      return;
+    }
+    const r = room(); if (!r) return;
+    const side = s.id === r.w ? 'w' : s.id === r.b ? 'b' : null; if (!side) return;
+    const other = side === 'w' ? 'b' : 'w';
+    const look = cleanGameLook(d, u, side);
+    r.looks = r.looks || {}; r.looks[side] = look;
+    s.to(r.code).emit('game:look', look);
+    if (r.looks[other]) s.emit('game:look', r.looks[other]);
   });
   s.on('game:over', d => { if (s.data.gid) return; const r = room(); if (r) { r.over = true; clearTimeout(r.t); claim(r, s, d && d.res); } });
 
@@ -1067,10 +1114,10 @@ io.on('connection', s => {
     if (!t) return err('Diesen Spieler gibt es nicht.');
     if (t === u) return err('Das bist du selbst.');
     if (u.fr.includes(k)) return err('Der Spieler ist schon in deiner Liste.');
-    if ((u.rq || []).includes(k)) { befriend(u, k); sendList(); pushList(k); return s.emit('friend:ok', { message: t.name + ' und du seid jetzt Freunde.' }); }
+    if ((u.rq || []).includes(k)) return err(t.name + ' hat dir bereits eine Anfrage geschickt. Nimm sie unter „Anfragen“ an.');
     if (u.fr.length >= 100) return err('Maximal 100 Freunde.');
-    if (t.fq === false && !t.admin) return err(t.name + ' nimmt keine Freundschaftsanfragen an.');
-    t.rq = t.rq || [];
+    if (t.fq === false) return err(t.name + ' nimmt keine Freundschaftsanfragen an.');
+    t.rq = Array.isArray(t.rq) ? t.rq : [];
     if (t.rq.includes(me)) return err('Die Anfrage an ' + t.name + ' wurde schon gesendet.');
     t.rq.push(me); saveUsers();
     socksOf(k).forEach(x => { x.emit('friend:request', { n: u.name }); x.emit('friend:refresh', {}); });
