@@ -107,7 +107,8 @@ button:focus-visible{outline:3px solid #2979ff;outline-offset:2px}
 .q.t.c::after{width:100%;height:100%;box-sizing:border-box;border:max(4px,.9cqw) solid rgba(0,0,0,.28);background:none}
 .q.s .p{animation:lift .15s forwards}
 .p,.mi,.ci{font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2","DejaVu Sans",sans-serif}
-.p{position:relative;font-size:10.6cqw;line-height:1;pointer-events:none}
+.p{position:relative;font-size:10.6cqw;line-height:1;pointer-events:none;transition:rotate .28s ease}
+#bd.pieces-flipped .p{rotate:180deg}
 .p.w{color:var(--cw);text-shadow:var(--sw)}
 .p.b{color:var(--cb);text-shadow:var(--sb)}
 .p.mv{z-index:5}
@@ -124,7 +125,7 @@ button:focus-visible{outline:3px solid #2979ff;outline-offset:2px}
 .adb{display:inline-block;background:linear-gradient(135deg,#ff1744,#ff9100);color:#fff;font-size:10px;font-weight:800;border-radius:6px;padding:2px 6px;letter-spacing:.06em;vertical-align:middle}
 #gmn{position:fixed;inset:0;z-index:108;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px}#gmn.on{display:flex}
 .gmb{background:var(--bg);color:var(--text-primary);width:min(100%,380px);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}.gmt{font-size:20px;font-weight:800;text-align:center}
-.rotw{transition:transform .45s}.rotw.rot{transform:rotate(180deg)}
+
 .bxtop{display:flex;align-items:center;gap:8px;margin-bottom:10px}.bxtop .bxcode{flex:1;font-size:24px;text-align:center}
 .bxmem{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .bxmc{display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 4px;border-radius:999px;background:var(--surface);border:1px solid var(--border-strong);font-size:13px}.bxmc.off{opacity:.62}.bxmc i{font-style:normal;cursor:pointer;opacity:.75;padding:0 3px}.bxmc i.bxstatus{cursor:default;padding:0;opacity:1}.bxstatus{width:7px;height:7px;display:inline-block;border-radius:50%;margin:0 2px}.bxstatus.online{background:#00c853;box-shadow:0 0 0 2px rgba(0,200,83,.14)}.bxstatus.offline{background:#9e9e9e}.bxmem{display:flex;gap:7px;flex-wrap:wrap;padding:10px;background:rgba(127,127,127,.08);border:1px solid var(--border-strong);border-radius:14px;margin:8px 0 14px}.bxmc{min-height:30px}
@@ -493,15 +494,15 @@ socket.on('game:left',()=>{toast('Du wurdest im Team ersetzt.');backToParty()})}
 // ================= Änderungen: Einstellungen, Spielmenü, Admin, Freundesanfragen, drehbares Brett =================
 let showOpp=true,locRot=true,gmView='',gmRes=0,FRQ=[],FSN=[];
 try{const a=localStorage.getItem('chessOppView');if(a!==null)showOpp=a=='1';const b=localStorage.getItem('chessLocRot');if(b!==null)locRot=b=='1'}catch(x){}
-$('bd').parentElement.classList.add('rotw');
+
 const adb=x=>x?' <span class="adb">ADMIN</span>':'';
 const setLs=(k,v)=>{try{localStorage.setItem(k,v?'1':'0')}catch(x){}};
 const trow=(t,d,on,a)=>'<div class="bxp" style="justify-content:space-between;flex-wrap:nowrap"><span><b>'+t+'</b><br><span class="bxs">'+d+'</span></span>'+chip(on?'An':'Aus',on,'data-a="'+a+'"')+'</div>';
 function settingsScreen(){return'<button class="bk" data-a="home">‹ Zurück</button><div class="mt">Einstellungen</div><div class="ms" style="margin-bottom:10px">Gilt für dein Konto und dieses Gerät.</div>'
 +bsec('Freunde',trow('Freundschaftsanfragen erhalten','Ist das aus, kann dir niemand eine Anfrage schicken.',!P||P.fq!==false,'st-fq'))
-+bsec('Spiel',trow(showOpp?'Online: Gegnerfarben':'Online: eigene Farben','Zwischen deiner Brettoptik und den Farben deines Gegners wechseln.',showOpp,'st-opp')+trow('Lokal: Brett nach jedem Zug drehen','Damit der Spieler auf der anderen Seite alles richtig herum sieht.',locRot,'st-rot')+trow('Premove','Online und gegen Bots schon ziehen, wenn der Gegner dran ist.',pmOn,'st-pm'))}
++bsec('Spiel',trow(showOpp?'Online: Gegnerfarben':'Online: eigene Farben','Zwischen deiner Brettoptik und den Farben deines Gegners wechseln.',showOpp,'st-opp')+trow('Lokal: Figuren passend zum Spieler drehen','Nur die Figuren drehen sich – Brett und Felder bleiben fest.',locRot,'st-rot')+trow('Premove','Online und gegen Bots schon ziehen, wenn der Gegner dran ist.',pmOn,'st-pm'))}
 function gmHtml(){
-if(gmView=='set')return'<div class="gmb"><div class="gmt">Spiel-Einstellungen</div>'+(mode=='online'?trow(showOpp?'Online: Gegnerfarben':'Online: eigene Farben','Welche Brettoptik du im Online-Spiel sehen möchtest',showOpp,'gm-opp'):'')+trow('Premove','Schon ziehen, wenn der Gegner dran ist',pmOn,'gm-pm')+(mode=='friends'?trow('Brett nach jedem Zug drehen','Für zwei Spieler an einem Gerät',locRot,'gm-rot'):'')+'<button class="go" data-a="gm-menu" style="margin-top:6px">‹ Zurück</button></div>';
+if(gmView=='set')return'<div class="gmb"><div class="gmt">Spiel-Einstellungen</div>'+(mode=='online'?trow(showOpp?'Online: Gegnerfarben':'Online: eigene Farben','Welche Brettoptik du im Online-Spiel sehen möchtest',showOpp,'gm-opp'):'')+trow('Premove','Schon ziehen, wenn der Gegner dran ist',pmOn,'gm-pm')+(mode=='friends'?trow('Figuren passend zum Spieler drehen','Brett und Felder bleiben fest.',locRot,'gm-rot'):'')+'<button class="go" data-a="gm-menu" style="margin-top:6px">‹ Zurück</button></div>';
 return'<div class="gmb"><div class="gmt">Menü</div><button class="go" data-a="gm-back">Zurück zum Spiel</button><button class="rs" data-a="gm-set">⚙ Einstellungen</button><button class="rs" data-a="gm-res" style="color:#ff1744">'+(gmRes?'Wirklich aufgeben?':'Aufgeben')+'</button></div>'}
 function gmRender(){let e=$('gmn');if(!e){e=document.createElement('div');e.id='gmn';document.body.appendChild(e)}e.className=gmView?'on':'';e.innerHTML=gmView?gmHtml():''}
 function openGm(){gmView='menu';gmRes=0;gmRender()}
@@ -795,7 +796,7 @@ function rt(){
 const f=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const nl=s=>{if(!vs)return nS(s);if(mode=='online'&&TMI)return'<b>'+esc(TMI[s].n)+'</b> · '+esc((tgNext&&tgNext[s])||'');
 if(mode=='online')return s==onlineSide?(P?av(P.av)+esc(P.name)+adb(P.adm):'Du')+' · '+elo:av(opp.a)+esc(opp.n)+adb(opp.adm)+' · '+opp.e;return s=='w'?(P?av(P.av)+esc(P.name):'Du'):opp.n+' · '+opp.e};
-const localRotate=!!(locRot&&mode=='friends'&&S.t=='b'&&!I.end),viewFlip=!!flip!==localRotate;
+const viewFlip=!!flip;
 for(const[el,s]of[[$('ct'),viewFlip?'w':'b'],[$('cb'),viewFlip?'b':'w']]){
 el.innerHTML='<b class="dot" style="background:var(--c'+s+')"></b>'+nl(s)+(tc?' <span class="tm'+(ck[s]<10000?' lo':'')+'">'+f(ck[s])+'</span>':'');
 el.classList.toggle('on',S.t==s&&!I.end);el.classList.toggle('lw',!!tc&&S.t==s&&ck[s]<10000)}}
@@ -828,7 +829,7 @@ if(pmS.has(s))k+=' pm';
 if(I.chk&&p==(w?'K':'k'))k+=' k';
 if(tg.some(m=>m.t==s))k+=p?' t c':' t';
 h+='<div class="'+k+'" data-i="'+s+'">'+((i&7)==0?'<i class="r">'+(8-r)+'</i>':'')+(i>55?'<i class="f">'+'abcdefgh'[c]+'</i>':'')+(p?'<span class="p '+(W(p)?'w':'b')+(I.mate&&p==(w?'K':'k')?' dn':'')+efc(W(p)?'w':'b')+(PV&&S.b[s]!==p?' pg':'')+'">'+G[p.toLowerCase()]+'\uFE0E</span>':'')+'</div>'}
-bd.innerHTML=h;bd.className=bxc();
+bd.innerHTML=h;bd.className=bxc();bd.classList.toggle('pieces-flipped',!!(locRot&&mode=='friends'&&S.t=='b'&&!I.end));
 const msg=I.end?I.end+' – '+(I.win?nS(I.win)+' gewinnt':I.sub)+(mode=='online'&&rd?' · '+(ed<0?'−':'+')+Math.abs(ed)+' Elo':''):(TMI&&mode=='online'?tmMsg():vs?((mode=='online'?S.t==onlineSide:w)?'Du bist am Zug':opp.n+(mode=='online'?' ist am Zug':' denkt<span class="dt">…</span>')):nS(S.t)+' ist am Zug')+(I.chk?' – <span class="ck">Schach!</span>':'');
 st.className=I.end?'fin'+(I.win?(vs&&I.win!=(mode=='online'?onlineSide:'w')?' ls':''):' dr'):'';
 st.innerHTML='<div>'+msg+'</div><div class="u">'+(pen?'Stift: erst Startfeld, dann Zielfeld antippen':mv?'Letzter Zug: '+sn(mv.f)+'–'+sn(mv.t):'Figur antippen, dann Zielfeld antippen')+'</div>';
@@ -840,7 +841,7 @@ $('pb').classList.toggle('on',pen==(vs?'w':flip?'b':'w'));
 $('pt').classList.toggle('on',pen==(flip?'w':'b'));
 $('pt').style.display=vs?'none':'';
 $('er').style.display=ar.length||pf>=0?'':'none';
-bd.parentElement.classList.toggle('rot',!!(locRot&&mode=='friends'&&S.t=='b'&&!I.end));if(gmView&&I.end)closeGm();
+if(gmView&&I.end)closeGm();
 $('pmr').style.display=vs?'':'none';$('pm').classList.toggle('on',pmOn);$('pc').style.display=pm.length?'':'none';$('pa').style.display=pm.length>1?'':'none';$('pmt').textContent=pmOn?(pm.length?pm.length+' Premove'+(pm.length>1?'s':'')+' geplant':'Premove an: auch ziehen, wenn der Gegner dran ist'):'Premove aus (⚡ antippen)';
 if(I.end&&pm.length)pm=[];
 ub();drawAr();rt()}
@@ -853,7 +854,7 @@ $('pc').onclick=()=>{pm.pop();sel=-1;tg=[];draw()};
 $('pa').onclick=()=>{pm=[];sel=-1;tg=[];draw()};
 setInterval(()=>{if(mo&&scr=='fr'&&socket&&socket.connected)socket.emit('friend:list')},6000);
 setInterval(()=>{if(mode=='online'&&started&&!I.end)pingSrv()},15000);
-const sqAt=(x,y)=>{const rt2=bd.parentElement.classList.contains('rot'),r=bd.getBoundingClientRect(),c=Math.floor((x-r.left)/r.width*8),w=Math.floor((y-r.top)/r.height*8);if(c<0||c>7||w<0||w>7)return -1;const i=(rt2?7-w:w)*8+(rt2?7-c:c);return flip?63-i:i};
+const sqAt=(x,y)=>{const r=bd.getBoundingClientRect(),c=Math.floor((x-r.left)/r.width*8),w=Math.floor((y-r.top)/r.height*8);if(c<0||c>7||w<0||w>7)return -1;const i=w*8+c;return flip?63-i:i};
 bd.addEventListener('pointerdown',e=>{
 if(e.button||pen||busy||pend||I.end||mo)return;
 const q=e.target.closest('.q');if(!q)return;const s=+q.dataset.i;
@@ -866,7 +867,7 @@ bd.addEventListener('pointermove',e=>{
 if(!dg||e.pointerId!=dg.id)return;
 if(!dg.g){if(Math.hypot(e.clientX-dg.x,e.clientY-dg.y)<8)return;
 const src=bd.querySelector('[data-i="'+dg.s+'"] .p');if(!src){dg=null;return}
-bd.setPointerCapture(e.pointerId);const g=src.cloneNode(true);g.classList.add('gh');g.style.fontSize=bd.clientWidth*.106+'px';if(bd.parentElement.classList.contains('rot'))g.style.rotate='180deg';document.body.appendChild(g);src.style.visibility='hidden';dg.g=g;dg.src=src}
+bd.setPointerCapture(e.pointerId);const g=src.cloneNode(true);g.classList.add('gh');g.style.fontSize=bd.clientWidth*.106+'px';if(bd.classList.contains('pieces-flipped'))g.style.rotate='180deg';document.body.appendChild(g);src.style.visibility='hidden';dg.g=g;dg.src=src}
 dg.g.style.left=e.clientX+'px';dg.g.style.top=e.clientY+'px'});
 const dEnd=e=>{if(!dg||e.pointerId!=dg.id)return;const d=dg;dg=null;if(!d.g)return;
 d.g.remove();d.src.style.visibility='';dm=1;setTimeout(()=>dm=0,0);
