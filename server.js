@@ -729,6 +729,17 @@ function partyEvents(s) {
     socksOf(k).forEach(x => x.join('party:' + p.code));
     s.emit('party:created', { code: p.code }); gpush(p);
   });
+  s.on('party:invite', d => {                      // Freund in die eigene Party einladen
+    const k = K(); if (!k) return err('Bitte zuerst anmelden.');
+    const p = parties.get(partyOf[k]), t = String((d && d.name) || '').toLowerCase(), res = (ok2, msg) => s.emit('invite:result', { ok: ok2, msg });
+    if (!p) return res(false, 'Du bist in keiner Party.');
+    if (!users[t] || !(U().fr || []).includes(t)) return res(false, 'Nur Freunde können eingeladen werden.');
+    if (p.members.includes(t)) return res(false, nameOf(t) + ' ist schon in der Party.');
+    if (!online(t)) return res(false, nameOf(t) + ' ist gerade offline.');
+    if (inGame[t]) return res(false, nameOf(t) + ' ist gerade in einem Spiel.');
+    toUser(t, 'party:invited', { code: p.code, n: U().name, a: U().av | 0 });
+    res(true, 'Einladung an ' + nameOf(t) + ' gesendet.');
+  });
   s.on('party:join', d => {
     const k = K(); if (!k) return err('Bitte zuerst anmelden.');
     const code = String((d && d.code) || '').trim(), p = parties.get(code);
