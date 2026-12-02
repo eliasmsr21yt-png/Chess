@@ -60,3 +60,5 @@ Das reservierte Konto **Admin** wird vom Server angelegt. Es hat den Admin-Titel
 ## Update 1. Dezember 2026
 - Online-Spiel: Figurenfarben und Brettdesign der beiden Seiten werden gegenseitig synchronisiert; Änderungen und gespeicherte Presets werden nachgeladen.
 - Party-Modus „Alle gegen Alle“: 12×12-Kreuzbrett mit 8×8-Mitte und vier 2×8-Seitenarmen. Die Ecken bleiben leer. Jede Seite startet mit 8 Bauern und 8 Grundfiguren. Farben: Blau unten, Rot links, Gelb oben, Grün rechts. Es können 2 bis 4 Spieler teilnehmen.
+
+- Alle gegen Alle (Update): Jeder sieht das Brett aus der eigenen Sicht, die eigenen Figuren stehen immer unten. Außerhalb des Kreuzes ist das Brett schwarz. Wer dran ist, sieht oben ein pulsierendes Banner in der eigenen Farbe, das Brett leuchtet, und das Handy vibriert kurz. Auch im normalen Spiel leuchtet die Statusleiste grün, wenn du am Zug bist. Der Party-Hub ist in übersichtliche Karten (Code, Spieler, Modus, Spielfeld) aufgeteilt.

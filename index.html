@@ -156,10 +156,10 @@ button:focus-visible{outline:3px solid #2979ff;outline-offset:2px}
 .bxth{display:flex;align-items:center;gap:8px;margin-bottom:6px}.bxdot{width:14px;height:14px;border-radius:50%;border:1px solid var(--border-strong);display:inline-block}
 .bxpal{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.bxc2{width:22px;height:22px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px var(--border-strong);cursor:pointer;display:inline-block}.bxc2.on{border-color:#2979ff}
 .bxmb{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;margin:3px 0;border-radius:10px;background:rgba(127,127,127,.14)}.bxmb[draggable=true]{cursor:grab}
-.bxavw{overflow:auto;max-height:62vh;border:1px solid #b9b69f;border-radius:10px;background:#f4f0da;-webkit-overflow-scrolling:touch}
+.bxavw{overflow:auto;max-height:62vh;border:4px solid #000;border-radius:12px;background:#000;-webkit-overflow-scrolling:touch}
 .bxav{display:grid;width:max-content;margin:auto}
 .bxcell{position:relative;width:var(--cs);height:var(--cs);display:flex;align-items:center;justify-content:center;font-size:calc(var(--cs)*.78);line-height:1;background:#f1efd9;font-family:"Apple Symbols","Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif;cursor:pointer}
-.bxcell.d{background:#548467}.bxcell span{text-shadow:0 1px 1px rgba(0,0,0,.4)}.bxcell.lm{background:#b4cf65}.bxcell.sl{background:#f6e45b}.bxcell.off{visibility:hidden;pointer-events:none}
+.bxcell.d{background:#548467}.bxcell span{text-shadow:0 1px 1px rgba(0,0,0,.4)}.bxcell.lm{background:#b4cf65}.bxcell.sl{background:#f6e45b}.bxcell.off{background:#000;pointer-events:none}
 .bxcell.tg::after{content:'';position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(255,235,59,.85)}.bxcell.cp{box-shadow:inset 0 0 0 2px #ff5252}
 .bxpc{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);margin:2px;font-size:13px}
 .bxpc i{width:12px;height:12px;border-radius:50%;display:inline-block}.bxpc.now{border-color:#2979ff;box-shadow:0 0 0 2px rgba(41,121,255,.4);font-weight:700}.bxpc.dead{opacity:.45;text-decoration:line-through}
@@ -227,6 +227,20 @@ input{-webkit-user-select:text;user-select:text;font:inherit}
 @keyframes fl{0%,90%,94%,100%{opacity:0}92%{opacity:.55}96%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.p[class*=fx-],#bd.lava,#bd.storm::after{animation:none}}
 @media (prefers-reduced-motion:reduce){.q.k::before,.dt,.spin{animation:none}}
+.avturn{display:flex;align-items:center;gap:10px;border-radius:14px;padding:11px 14px;margin:8px 0;background:rgba(127,127,127,.14);font-size:15px}
+.avturn.me{justify-content:center;background:var(--me);color:var(--mt);font-size:21px;font-weight:800;padding:14px;box-shadow:0 0 0 3px var(--mt);animation:avb 1s ease-in-out infinite alternate}
+.avdot{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(127,127,127,.4)}
+@keyframes avb{to{filter:brightness(1.2)}}
+.bxavw.mine{box-shadow:0 0 0 3px var(--me),0 0 20px 4px var(--me)}
+.bxpc.now{background:rgba(41,121,255,.14)}.bxpc.me{font-weight:800}
+#st.my{background:#00c853;color:#fff;border-radius:12px;padding:8px 12px;font-weight:700;animation:avb 1s ease-in-out infinite alternate}#st.my .u{color:inherit;opacity:.85;font-weight:400}
+.pthd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.ptn{font-size:13px;color:var(--text-secondary)}
+.ptcode{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;margin-bottom:12px;border-radius:16px;background:#2979ff;color:#fff}.ptcode .bxcode{font-size:30px;line-height:1.1}.ptcode .chip{background:rgba(255,255,255,.2);color:#fff;border-color:transparent}.ptl{font-size:12px;opacity:.85}
+.ptc{padding:12px;margin-bottom:12px;border-radius:16px;background:rgba(127,127,127,.1)}.ptc>.bxt:first-child{margin-top:0}
+.pth{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:8px}.pth span{font-weight:400;font-size:12px}
+.ptc .bxmem{padding:0;border:0;background:none;margin:0}.ptc .bxset{padding:0;border:0;background:none;margin:10px 0 0}.ptc .bxseg{margin:0}.ptc .bxdesc{margin:8px 2px 0}
+.bxmc i[data-a=pt-lead]{opacity:.35}
+@media (prefers-reduced-motion:reduce){.avturn.me,#st.my{animation:none}}
 </style>
 </head>
 <body>
@@ -374,17 +388,16 @@ if(A.last&&!A.live)h+='<div class="bxwin">'+(A.last.winner?'🏆 Sieger: <b>'+es
 if(A.live)return h+'<div class="bxinfo">⚔️ Alle gegen Alle läuft.</div><button class="go" data-a="pt-avgo">Zum Spielfeld</button>';
 const sel=aselList();
 h+=bsec('Mitspieler',p.members.map(m=>chip(esc(m.n)+(sel.includes(m.k)?' ✓':'')+(m.on?'':' (offline)'),sel.includes(m.k),L?'data-a="pt-asel" data-k="'+esc(m.k)+'"':'disabled')).join(''));
-h+='<div class="ms">Vier-Spieler-Kreuzbrett wie auf der Vorlage: 8×8 Felder in der Mitte, an jeder Seite zwei Startreihen; die vier Ecken bleiben leer. '+avSize(sel.length)+' · 2–4 Spieler · jeder erhält 16 Figuren. Farben: Blau unten, Rot links, Gelb oben, Grün rechts. Wer einen König verliert, scheidet aus.</div>';
+h+='<div class="ms" style="margin-top:8px">Kreuzbrett '+avSize(sel.length)+' · 2–4 Spieler · 16 Figuren pro Spieler. Wer den König verliert, scheidet aus. Jeder sieht das Brett aus seiner Sicht: Du stehst immer unten.</div>';
 if(L)h+='<button class="go" data-a="pt-astart" style="margin-top:10px"'+(sel.length<2||sel.length>4?' disabled':'')+'>⚔️ Spiel starten ('+sel.length+'/4)</button>';
 return h}
 function ptHtml(){const p=PT,L=isLead(),md=MODEI.find(x=>x.m==p.mode)||MODEI[0];
-let h='<div class="bxtop"><button class="bk" data-a="pt-leave" style="margin:0">‹ Verlassen</button><span class="bxcode">'+p.code+'</span>'+chip('Kopieren',0,'data-a="pt-copy"')+'</div><div class="mt">Party-Lobby</div><div class="ms bxdesc">'+p.members.length+' von 64 Spielern · '+(L?'Du bist Leiter.':'Der Leiter verwaltet die Party.')+'</div>';
-h+='<div class="bxmem">'+p.members.map(m=>'<span class="bxmc'+(m.on?'':' off')+'" title="'+(m.on?'Online':'Offline')+'">'+av(m.a)+'<b>'+esc(m.n)+'</b><i class="bxstatus '+(m.on?'online':'offline')+'"></i>'+adb(m.adm)+(m.k==p.leader?' 👑':'')+(m.g?' 🎮':'')+(L&&m.k!=p.leader?'<i data-a="pt-lead" data-k="'+esc(m.k)+'" title="Zum Leiter machen">👑</i><i data-a="pt-kick" data-k="'+esc(m.k)+'" title="Entfernen">✕</i>':'')+'</span>').join('')+'</div>';
-h+='<div class="bxseg">'+MODEI.map(x=>'<button class="bxsg'+(p.mode==x.m?' on':'')+'" '+(L?'data-a="pt-mode" data-m="'+x.m+'"':'disabled')+'><span>'+x.i+'</span>'+x.n+'</button>').join('')+'</div><div class="ms bxdesc">'+md.d+(L?'':' · Nur der Leiter ändert den Modus.')+'</div>';
-h+=settingsHtml(L);
-h+=p.mode=='normal'?normalHtml():p.mode=='tournament'?tourHtml():p.mode=='team'?teamHtml():avaLobbyHtml();
-h+=liveHtml();
-if(!myG())h+='<button class="chip" data-a="pt-bot" style="margin-top:14px">🤖 Gegen Bot trainieren</button>';
+let h='<div class="pthd"><button class="bk" data-a="pt-leave" style="margin:0">‹ Verlassen</button><span class="ptn">'+(L?'👑 Du bist Leiter':'Leiter: '+esc(nk(p.leader)))+'</span></div><div class="ptcode"><div><div class="ptl">Party-Code</div><div class="bxcode">'+p.code+'</div></div>'+chip('Kopieren',0,'data-a="pt-copy"')+'</div>';
+h+='<div class="ptc"><div class="pth">Spieler<span>'+p.members.length+' von 64</span></div><div class="bxmem">'+p.members.map(m=>'<span class="bxmc'+(m.on?'':' off')+'" title="'+(m.on?'Online':'Offline')+'">'+av(m.a)+'<b>'+esc(m.n)+'</b><i class="bxstatus '+(m.on?'online':'offline')+'"></i>'+adb(m.adm)+(m.k==p.leader?' 👑':'')+(m.g?' 🎮':'')+(L&&m.k!=p.leader?'<i data-a="pt-lead" data-k="'+esc(m.k)+'" title="Zum Leiter machen">👑</i><i data-a="pt-kick" data-k="'+esc(m.k)+'" title="Entfernen">✕</i>':'')+'</span>').join('')+'</div></div>';
+h+='<div class="ptc"><div class="pth">Modus'+(L?'':'<span>nur der Leiter ändert das</span>')+'</div><div class="bxseg">'+MODEI.map(x=>'<button class="bxsg'+(p.mode==x.m?' on':'')+'" '+(L?'data-a="pt-mode" data-m="'+x.m+'"':'disabled')+'><span>'+x.i+'</span>'+x.n+'</button>').join('')+'</div><div class="ms bxdesc">'+md.d+'</div>'+settingsHtml(L)+'</div>';
+h+='<div class="ptc">'+(p.mode=='normal'?normalHtml():p.mode=='tournament'?tourHtml():p.mode=='team'?teamHtml():avaLobbyHtml())+'</div>';
+const lv=liveHtml();if(lv)h+='<div class="ptc">'+lv+'</div>';
+if(!myG())h+='<button class="chip" data-a="pt-bot" style="margin-top:2px;width:100%;padding:12px">🤖 Gegen Bot trainieren</button>';
 return h}
 // ---------- Alle gegen Alle: großes Brett ----------
 const avOwn=c=>parseInt(c[1],12);
@@ -398,14 +411,14 @@ else if(t=='N')for(const[a,d]of NK)add(r+a,q+d);else if(t=='K')for(const[a,d]of 
 else for(let i=t=='B'?4:0;i<(t=='R'?4:8);i++){let y=r+D[i][0],x=q+D[i][1];while(inb(y,x)){const d=b[y*N+x];if(d){if(avOwn(d)!==o)out.push(y*N+x);break}out.push(y*N+x);y+=D[i][0];x+=D[i][1]}}
 return out}
 function avaScreen(){const g=AVG;if(!g)return'<button class="bk" data-a="pt-back">‹ Party</button><div class="ms">Es läuft kein Spiel.</div>';
-const N=g.N,cs=avCs||Math.max(14,Math.min(44,Math.floor((Math.min(innerWidth,860)-24)/N))),me=g.players.findIndex(x=>x.k==meK()),myTurn=!g.over&&me==g.turn&&g.players[me].alive;
+const N=g.N,cs=avCs||Math.max(14,Math.min(44,Math.floor((Math.min(innerWidth,480)-36)/N))),me=g.players.findIndex(x=>x.k==meK()),myTurn=!g.over&&me==g.turn&&g.players[me].alive,seat=me>=0?g.players[me].seat:0,src=(vr,vc)=>seat==1?[vc,N-1-vr]:seat==2?[N-1-vr,N-1-vc]:seat==3?[N-1-vc,vr]:[vr,vc];
 const tg=avSel>=0&&g.b[avSel]&&avOwn(g.b[avSel])==me?avMoves(g,avSel):[];let cells='';
-for(let i=0;i<N*N;i++){const r=(i/N)|0,c=i%N,pc=g.b[i];if(!avPlayable(r,c)){cells+='<div class="bxcell off" aria-hidden="true"></div>';continue}cells+='<div class="bxcell'+(((r+c)&1)?' d':'')+(g.last&&(g.last.f==i||g.last.t==i)?' lm':'')+(i==avSel?' sl':'')+(tg.includes(i)?' tg'+(pc?' cp':''):'')+'" data-i="'+i+'">'+(pc?'<span style="color:'+g.players[avOwn(pc)].col+'">'+G[pc[0].toLowerCase()]+'\uFE0E</span>':'')+'</div>'}
-const cur=g.players[g.turn],seatNames=['Blau · unten','Rot · links','Gelb · oben','Grün · rechts'];
-let h='<button class="bk" data-a="pt-back">‹ Zur Party</button><div class="mt">Alle gegen Alle</div><div class="ms" style="margin-bottom:8px">Vier-Spieler-Kreuzbrett · 12×12 · '+g.players.filter(p=>p.alive).length+' von '+g.players.length+' Spielern übrig</div>';
-h+=g.over?'<div class="bxwin">'+(g.winner>=0?'🏆 Sieger: <b>'+esc(g.players[g.winner].n)+'</b>':'Unentschieden')+'</div>':'<div class="bxinfo">'+(myTurn?'<b>Du bist dran!</b>':'Am Zug: <b>'+esc(cur.n)+'</b>')+(g.deadline?' · <span id="avt"></span>':'')+(me<0?' · du schaust zu':'')+'</div>';
-h+='<div>'+g.players.map((p,i)=>'<span class="bxpc'+(i==g.turn&&!g.over?' now':'')+(p.alive?'':' dead')+'"><i style="background:'+p.col+'"></i>'+esc(p.n)+' <small>'+esc(seatNames[p.seat]||'')+'</small>'+(p.alive?'':' ☠')+'</span>').join('')+'</div>';
-h+='<div class="bxavw" style="--cs:'+cs+'px;margin-top:8px"><div class="bxav" style="grid-template-columns:repeat(12,var(--cs))">'+cells+'</div></div>';
+for(let vi=0;vi<N*N;vi++){const[r,c]=src((vi/N)|0,vi%N),i=r*N+c,pc=g.b[i];if(!avPlayable(r,c)){cells+='<div class="bxcell off" aria-hidden="true"></div>';continue}cells+='<div class="bxcell'+(((r+c)&1)?' d':'')+(g.last&&(g.last.f==i||g.last.t==i)?' lm':'')+(i==avSel?' sl':'')+(tg.includes(i)?' tg'+(pc?' cp':''):'')+'" data-i="'+i+'">'+(pc?'<span style="color:'+g.players[avOwn(pc)].col+'">'+G[pc[0].toLowerCase()]+'\uFE0E</span>':'')+'</div>'}
+const cur=g.players[g.turn],rel=['unten','links','oben','rechts'],cn4=['Blau','Rot','Gelb','Grün'],mc=me>=0?g.players[me].col:'#2979ff',tcx=(([a,b,c])=>.299*a+.587*b+.114*c>115?'#1a1a1a':'#fff')(rgb(mc)),tm=g.deadline?' · <span id="avt"></span>':'';
+let h='<button class="bk" data-a="pt-back">‹ Zur Party</button><div class="mt">Alle gegen Alle</div><div class="ms" style="margin-bottom:8px">'+(me>=0?'Du bist <b style="color:'+mc+'">'+cn4[seat]+'</b> · du stehst unten · ':'Du schaust zu · ')+g.players.filter(p=>p.alive).length+' von '+g.players.length+' Spielern übrig</div>';
+h+=g.over?'<div class="bxwin">'+(g.winner>=0?'🏆 Sieger: <b>'+esc(g.players[g.winner].n)+'</b>':'Unentschieden')+'</div>':(myTurn?'<div class="avturn me" style="--me:'+mc+';--mt:'+tcx+'">👉 Du bist dran!'+tm+'</div>':'<div class="avturn"><i class="avdot" style="background:'+cur.col+'"></i><span>Am Zug: <b>'+esc(cur.n)+'</b>'+tm+'</span></div>');
+h+='<div>'+g.players.map((p,i)=>'<span class="bxpc'+(i==g.turn&&!g.over?' now':'')+(p.alive?'':' dead')+(i==me?' me':'')+'"><i style="background:'+p.col+'"></i>'+(i==me?'Du':esc(p.n))+' <small>'+rel[(p.seat-seat+4)%4]+'</small>'+(p.alive?'':' ☠')+'</span>').join('')+'</div>';
+h+='<div class="bxavw'+(myTurn?' mine':'')+'" style="--cs:'+cs+'px;--me:'+mc+';margin-top:10px"><div class="bxav" style="grid-template-columns:repeat(12,var(--cs))">'+cells+'</div></div>';
 h+='<div class="bxrow">'+chip('−',0,'data-a="pt-avz" data-v="-3"')+chip('+',0,'data-a="pt-avz" data-v="3"')+(me>=0&&g.players[me].alive&&!g.over?chip('Aufgeben',0,'data-a="pt-avr"'):'')+'</div>';
 h+=g.log&&g.log.length?'<div class="ms">'+g.log.map(esc).join('<br>')+'</div>':'';
 return h}
@@ -463,7 +476,7 @@ case'pt-repl':{const o=$('repOut'),i=$('repIn');if(o&&i&&o.value&&i.value)em('te
 case'pt-asel':{const c=aselList();if(c.includes(d.k)){asel=c.filter(x=>x!=d.k)}else if(c.length>=4){toast('Das Kreuzbrett ist auf maximal 4 Spieler ausgelegt.')}else{asel=[...c,d.k]}rnPt();break}
 case'pt-astart':em('ava:start',{players:aselList(),move:p.settings.move});break;
 case'pt-avgo':scr='ava';menu();break;
-case'pt-avz':avCs=Math.max(10,Math.min(60,(avCs||Math.max(14,Math.min(44,Math.floor((Math.min(innerWidth,860)-24)/AVG.N))))+(+d.v)));avRender();break;
+case'pt-avz':avCs=Math.max(10,Math.min(60,(avCs||Math.max(14,Math.min(44,Math.floor((Math.min(innerWidth,480)-36)/AVG.N))))+(+d.v)));avRender();break;
 case'pt-avr':if(confirm('Wirklich aufgeben?'))em('ava:resign');break;
 case'pt-back':backToParty();break;
 case'pt-bot':ntc=0;startGame('bot');inPt=1;draw();spbUpd();break;
@@ -483,6 +496,7 @@ socket.on('party:gone',d=>{PT=null;AVG=null;TMI=null;tgNext=null;tsel=null;asel=
 socket.on('party:error',d=>{toast(d.message);em('party:sync')});
 socket.on('ava:state',d=>{const prev=AVG;AVG=d;AVG.dl=d.deadline?Date.now()+(d.deadline-d.now):0;if(!prev||prev.id!=d.id)avSel=-1;
 const me=d.players.findIndex(x=>x.k==meK());if(mo&&me>=0&&!d.over&&(!prev||prev.id!=d.id)&&scr=='plobby')scr='ava';
+const mineNow=!d.over&&me>=0&&d.turn==me,mineBefore=!!(prev&&prev.id==d.id&&!prev.over&&prev.players[prev.turn]&&prev.players[prev.turn].k==meK());if(mineNow&&!mineBefore){try{navigator.vibrate&&navigator.vibrate([130,70,130])}catch(x){}}
 if(mo&&scr=='ava')avRender();else if(mo&&scr=='plobby')menu()});
 socket.on('ava:reject',d=>{toast(d.why);AVG=d;AVG.dl=d.deadline?Date.now()+(d.deadline-d.now):0;avSel=-1;avRender()});
 socket.on('spec:state',d=>{SPC={...d,at:Date.now()};spcRender()});
@@ -834,7 +848,7 @@ if(tg.some(m=>m.t==s))k+=p?' t c':' t';
 h+='<div class="'+k+'" data-i="'+s+'">'+((i&7)==0?'<i class="r">'+(8-r)+'</i>':'')+(i>55?'<i class="f">'+'abcdefgh'[c]+'</i>':'')+(p?'<span class="p '+(W(p)?'w':'b')+(I.mate&&p==(w?'K':'k')?' dn':'')+efc(W(p)?'w':'b')+(PV&&S.b[s]!==p?' pg':'')+'">'+G[p.toLowerCase()]+'\uFE0E</span>':'')+'</div>'}
 bd.innerHTML=h;bd.className=bxc();bd.classList.toggle('pieces-flipped',!!(locRot&&mode=='friends'&&S.t=='b'&&!I.end));
 const msg=I.end?I.end+' – '+(I.win?nS(I.win)+' gewinnt':I.sub)+(mode=='online'&&rd?' · '+(ed<0?'−':'+')+Math.abs(ed)+' Elo':''):(TMI&&mode=='online'?tmMsg():vs?((mode=='online'?S.t==onlineSide:w)?'Du bist am Zug':opp.n+(mode=='online'?' ist am Zug':' denkt<span class="dt">…</span>')):nS(S.t)+' ist am Zug')+(I.chk?' – <span class="ck">Schach!</span>':'');
-st.className=I.end?'fin'+(I.win?(vs&&I.win!=(mode=='online'?onlineSide:'w')?' ls':''):' dr'):'';
+st.className=I.end?'fin'+(I.win?(vs&&I.win!=(mode=='online'?onlineSide:'w')?' ls':''):' dr'):((TMI&&mode=='online'?tgNext&&tgNext[S.t]==(P&&P.name):vs&&(mode=='online'?S.t==onlineSide:w))?'my':'');
 st.innerHTML='<div>'+msg+'</div><div class="u">'+(pen?'Stift: erst Startfeld, dann Zielfeld antippen':mv?'Letzter Zug: '+sn(mv.f)+'–'+sn(mv.t):'Figur antippen, dann Zielfeld antippen')+'</div>';
 if(msg!=lm){st.firstChild.animate([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:220});lm=msg}
 if(I.end&&!ovs&&!mo){ovs=true;clearTimeout(ot);ot=setTimeout(showWin,I.mate?1000:400)}
