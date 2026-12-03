@@ -288,18 +288,24 @@ const CH = (() => {
 })();
 // ---- Uno-Schach: gemeinsame Regeln wie im Client ----
 const UNO=(E=>{
-const W=E.W,flip=p=>W(p)?p.toLowerCase():p.toUpperCase(),clone=o=>JSON.parse(JSON.stringify(o)),mineP=(p,t)=>!!p&&W(p)==(t=='w'),
+const W=E.W,clone=o=>JSON.parse(JSON.stringify(o)),mineP=(p,t)=>!!p&&W(p)==(t=='w'),
 deck=()=>{const d=[];[4,4,3,3,2,2,1,1,1].forEach((n,i)=>{for(let j=0;j<n;j++)d.push(i+1)});['+2','-2','sw'].forEach(c=>{for(let j=0;j<3;j++)d.push(c)});for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d},
 okRev=(p,sq,t)=>t=='w'?(p.toLowerCase()=='p'?sq>=48&&sq<56:sq>=48):(p.toLowerCase()=='p'?sq>=8&&sq<16:sq<16),
-inChk=S=>{const w=S.t=='w';return E.atk(S.b,E.kp(S.b,w),!w)},
+hitK=(b,t)=>E.atk(b,E.kp(b,t=='w'),t!='w'),
+inChk=S=>hitK(S.b,S.t),
 fixCs=S=>{if(typeof S.cs!='string')return;const b=S.b;S.cs=S.cs.split('').filter(f=>f=='K'?b[60]=='K'&&b[63]=='R':f=='Q'?b[60]=='K'&&b[56]=='R':f=='k'?b[4]=='k'&&b[7]=='r':b[4]=='k'&&b[0]=='r').join('')},
-init=()=>({S:E.init(),ph:'draw',card:null,left:0,made:0,fx:null,lost:{w:[],b:[]},deck:deck(),win:null,why:'',msg:'',lm:null}),
-fin=G=>{if(G.ph=='over')return G;const S=G.S;if((G.ph=='draw'||(G.ph=='move'&&!G.made))&&!E.legal(S).length){const c=inChk(S);G.ph='over';G.win=c?(S.t=='w'?'b':'w'):'d';G.why=c?'Schachmatt':'Patt'}return G},
+init=()=>({S:E.init(),ph:'draw',card:null,left:0,made:0,fx:null,lost:{w:[],b:[]},deck:deck(),win:null,why:'',msg:'',lm:null,lm2:null}),
+fin=G=>{if(G.ph=='over')return G;
+for(let i=0;i<2;i++){const S=G.S;if(!(G.ph=='draw'||(G.ph=='move'&&!G.made))||E.legal(S).length)return G;
+if(inChk(S)){G.ph='over';G.win=S.t=='w'?'b':'w';G.why='Schachmatt';return G}
+if(i)break;G.msg=(S.t=='w'?'Weiß':'Schwarz')+' kann nicht ziehen und setzt aus.';G.S={...S,t:S.t=='w'?'b':'w',ep:-1};G.ph='draw';G.card=null;G.left=0;G.made=0}
+G.ph='over';G.win='d';G.why='Patt';return G},
 act=(G0,sd,a)=>{if(!a)return{err:'Ungültige Aktion.'};const G=clone(G0),S=G.S,me=S.t,op=me=='w'?'b':'w',k=a.k,e=m=>({err:m});
 if(G.ph=='over')return e('Das Spiel ist vorbei.');
 if(k=='resign'){G.ph='over';G.win=sd=='w'?'b':'w';G.why='Aufgabe';return{G}}
 if(sd!=me)return e('Du bist nicht dran.');
-const nk=t=>S.b.filter(p=>mineP(p,t)&&p.toLowerCase()!='k').length,toMove=()=>{G.ph='move';G.left=1;G.fx=null};
+G.lm2=null;
+const nk=t=>S.b.filter(p=>mineP(p,t)&&p.toLowerCase()!='k').length,toMove=()=>{G.ph='move';G.left=1;G.fx=null},bad=b=>!inChk(S)&&hitK(b,me);
 if(k=='draw'){if(G.ph!='draw')return e('Du hast schon eine Karte gezogen.');if(!G.deck.length)G.deck=deck();const c=G.deck.pop();G.card=c;G.made=0;G.msg='';
  if(typeof c=='number'){G.ph='move';G.left=c}
  else{const n=c=='+2'?Math.min(2,G.lost[me].length):c=='-2'?Math.min(2,nk(op)):(nk(me)&&nk(op)?1:0);
@@ -310,10 +316,13 @@ if(k=='rev'){if(G.ph!='fx'||G.fx.k!='rev')return e('Gerade keine +2-Wirkung.');c
  G.lost[me].splice(i,1);S.b[a.to]=a.p;G.lm=a.to;if(--G.fx.n<=0||!G.lost[me].length)toMove();fixCs(S);return{G:fin(G)}}
 if(k=='rm'){if(G.ph!='fx'||G.fx.k!='rm')return e('Gerade keine −2-Wirkung.');const p=S.b[a.sq];
  if(!p||!mineP(p,op)||p.toLowerCase()=='k')return e('Wähle eine gegnerische Figur (nicht den König).');
- G.lost[op].push(p);S.b[a.sq]='';G.lm=a.sq;if(--G.fx.n<=0||!nk(op))toMove();fixCs(S);return{G:fin(G)}}
+ const b2=S.b.slice();b2[a.sq]='';if(bad(b2))return e('Das würde deinen König in Schach setzen.');
+ G.lost[op].push(p);S.b=b2;G.lm=a.sq;if(--G.fx.n<=0||!nk(op))toMove();fixCs(S);return{G:fin(G)}}
 if(k=='sw'){if(G.ph!='fx'||G.fx.k!='sw')return e('Gerade kein Tausch.');const p=S.b[a.a],q=S.b[a.b];
  if(!p||!q||!mineP(p,me)||!mineP(q,op)||p.toLowerCase()=='k'||q.toLowerCase()=='k')return e('Wähle eine eigene und eine gegnerische Figur (keine Könige).');
- S.b[a.a]=flip(p);S.b[a.b]=flip(q);G.lm=a.b;toMove();fixCs(S);return{G:fin(G)}}
+ const b2=S.b.slice();b2[a.a]=q;b2[a.b]=p;b2.forEach((x,i)=>{if(x=='P'&&i<8)b2[i]='Q';if(x=='p'&&i>=56)b2[i]='q'});
+ if(bad(b2))return e('Das würde deinen König in Schach setzen.');
+ S.b=b2;G.lm=a.b;G.lm2=a.a;toMove();fixCs(S);return{G:fin(G)}}
 if(k=='skip'){if(G.ph!='fx')return e('Nichts zu überspringen.');toMove();return{G:fin(G)}}
 if(k=='mv'){if(G.ph!='move'||G.left<1)return e('Du musst erst eine Karte ziehen.');
  const ms=E.legal(S).filter(m=>m.f==a.f&&m.t==a.t),m=ms.find(x=>x.pr=='q')||ms[0];if(!m)return e('Dieser Zug ist nicht erlaubt.');
@@ -325,13 +334,14 @@ if(k=='mv'){if(G.ph!='move'||G.left<1)return e('Du musst erst eine Karte ziehen.
  return{G:fin(G)}}
 if(k=='end'){if(G.ph!='move'||G.made<1)return e('Mache erst mindestens einen Zug.');G.S={...S,t:op,ep:-1};G.ph='draw';G.card=null;G.left=0;G.made=0;return{G:fin(G)}}
 return e('Unbekannte Aktion.')};
-return{init,act,ok:okRev,legal:S=>E.legal(S),pub:G=>{const g=clone(G);g.dn=g.deck.length;delete g.deck;return g}}})(CH);
+return{init,act,ok:okRev,chk:inChk,legal:S=>E.legal(S),pub:G=>{const g=clone(G);g.dn=g.deck.length;delete g.deck;return g}}})(CH);
 const unos = new Map(), unoOf = {};
 const unoSide = (g, k) => (g.w === k ? 'w' : 'b');
 function unoPush(g) {
   [g.w, g.b].forEach(k => toUser(k, 'uno:state', { id: g.id, G: UNO.pub(g.G), w: { n: nameOf(g.w), a: avOf(g.w) }, b: { n: nameOf(g.b), a: avOf(g.b) }, side: unoSide(g, k) }));
 }
 function unoStart(ka, kb) {
+  if (unoOf[ka] || unoOf[kb]) return null;
   const w = Math.random() < 0.5 ? ka : kb, b = w === ka ? kb : ka, g = { id: gid8(), w, b, G: UNO.init() };
   unos.set(g.id, g); unoOf[w] = unoOf[b] = g.id; unoPush(g); return g;
 }
@@ -1225,6 +1235,7 @@ io.on('connection', s => {
     const targets = onSocks(k).filter(x => !x.data.room && !x.data.gid);
     if (!targets.length) return res(false, t.name + ' ist gerade offline oder im Spiel.');
     const id = crypto.randomBytes(6).toString('hex'), tc = tcOf(d && d.tc), mode = d && d.mode === 'uno' ? 'uno' : 'chess';
+    if (mode === 'uno' && (unoOf[low(u)] || unoOf[k])) return res(false, 'Ihr seid gerade in einer Uno-Partie.');
     invites.set(id, { from: s.id, tk: k, tc, mode });
     targets.forEach(x => x.emit('invite:incoming', { id, n: u.name, a: u.av | 0, e: u.elo, tc, mode }));
     res(true, 'Anfrage an ' + t.name + ' gesendet …');

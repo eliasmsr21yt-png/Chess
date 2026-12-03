@@ -276,6 +276,7 @@ button.uncard{cursor:pointer}.uncard.back{background:repeating-linear-gradient(4
 .unlost{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.unlp{font-size:26px;line-height:1;padding:6px 9px;border-radius:10px;border:2px solid var(--border-strong);background:rgba(127,127,127,.15);cursor:pointer}.unlp.on{border-color:#2979ff;background:rgba(41,121,255,.25)}
 .bxcell .uw,.unlp .uw{color:#fff;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 2px #000}.bxcell .ub,.unlp .ub{color:#161616;text-shadow:0 0 1px rgba(255,255,255,.6)}
 @media (prefers-reduced-motion:reduce){.uncard{animation:none}}
+.bxcell.chk{box-shadow:inset 0 0 0 3px #ff1744,inset 0 0 12px 4px rgba(255,23,68,.6)}.unrow{min-height:96px}
 </style>
 </head>
 <body>
@@ -625,7 +626,7 @@ if(a=='md-uno'){const n=mdF;mdF='';showMd();if(socket?.connected)socket.emit('in
 if(a=='un-local'){UG=UNO.init();UME=null;UID=null;UOPP=null;uSel=-1;uPick=[];uRev=null;mo=true;scr='uno';mm='';show();return}
 if(a=='un-go'){mo=true;scr='uno';mm='';show();return}
 if(a=='un-draw'){unSend({k:'draw'});return}
-if(a=='un-end'){unSend({k:'end'});return}
+if(a=='un-end'){const g=UG;if(g&&g.left>0&&!confirm('Zug wirklich beenden? Du hast noch '+g.left+(g.left==1?' Zug':' Züge')+' übrig.'))return;unSend({k:'end'});return}
 if(a=='un-skip'){uRev=null;uPick=[];unSend({k:'skip'});return}
 if(a=='un-lp'){uRev=uRev==d.p?null:d.p;menu();return}
 if(a=='un-res'){if(confirm('Wirklich aufgeben?'))unSend({k:'resign'});return}
@@ -652,18 +653,24 @@ function ptFrHtml(){const mem=new Set((PT?PT.members:[]).map(m=>m.k));if(!FR.len
 return FR.map(f=>{const k=f.n.toLowerCase(),inP=mem.has(k),sent=ptInv.has(k),can=f.on&&!f.busy&&!inP&&!sent;
 return'<div class="ptfr">'+av(f.a)+'<span class="ptfn"><b>'+esc(f.n)+'</b><small>'+(inP?'✓ in der Party':f.on?(f.busy?'🎮 im Spiel':'🟢 online'):'⚫ offline')+'</small></span><button class="chip'+(sent?' on':'')+'" data-a="pt-finv" data-n="'+esc(f.n)+'"'+(can?'':' disabled')+'>'+(sent?'✓ Eingeladen':'Einladen')+'</button></div>'}).join('')}
 const UNO=(E=>{
-const W=E.W,flip=p=>W(p)?p.toLowerCase():p.toUpperCase(),clone=o=>JSON.parse(JSON.stringify(o)),mineP=(p,t)=>!!p&&W(p)==(t=='w'),
+const W=E.W,clone=o=>JSON.parse(JSON.stringify(o)),mineP=(p,t)=>!!p&&W(p)==(t=='w'),
 deck=()=>{const d=[];[4,4,3,3,2,2,1,1,1].forEach((n,i)=>{for(let j=0;j<n;j++)d.push(i+1)});['+2','-2','sw'].forEach(c=>{for(let j=0;j<3;j++)d.push(c)});for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d},
 okRev=(p,sq,t)=>t=='w'?(p.toLowerCase()=='p'?sq>=48&&sq<56:sq>=48):(p.toLowerCase()=='p'?sq>=8&&sq<16:sq<16),
-inChk=S=>{const w=S.t=='w';return E.atk(S.b,E.kp(S.b,w),!w)},
+hitK=(b,t)=>E.atk(b,E.kp(b,t=='w'),t!='w'),
+inChk=S=>hitK(S.b,S.t),
 fixCs=S=>{if(typeof S.cs!='string')return;const b=S.b;S.cs=S.cs.split('').filter(f=>f=='K'?b[60]=='K'&&b[63]=='R':f=='Q'?b[60]=='K'&&b[56]=='R':f=='k'?b[4]=='k'&&b[7]=='r':b[4]=='k'&&b[0]=='r').join('')},
-init=()=>({S:E.init(),ph:'draw',card:null,left:0,made:0,fx:null,lost:{w:[],b:[]},deck:deck(),win:null,why:'',msg:'',lm:null}),
-fin=G=>{if(G.ph=='over')return G;const S=G.S;if((G.ph=='draw'||(G.ph=='move'&&!G.made))&&!E.legal(S).length){const c=inChk(S);G.ph='over';G.win=c?(S.t=='w'?'b':'w'):'d';G.why=c?'Schachmatt':'Patt'}return G},
+init=()=>({S:E.init(),ph:'draw',card:null,left:0,made:0,fx:null,lost:{w:[],b:[]},deck:deck(),win:null,why:'',msg:'',lm:null,lm2:null}),
+fin=G=>{if(G.ph=='over')return G;
+for(let i=0;i<2;i++){const S=G.S;if(!(G.ph=='draw'||(G.ph=='move'&&!G.made))||E.legal(S).length)return G;
+if(inChk(S)){G.ph='over';G.win=S.t=='w'?'b':'w';G.why='Schachmatt';return G}
+if(i)break;G.msg=(S.t=='w'?'Weiß':'Schwarz')+' kann nicht ziehen und setzt aus.';G.S={...S,t:S.t=='w'?'b':'w',ep:-1};G.ph='draw';G.card=null;G.left=0;G.made=0}
+G.ph='over';G.win='d';G.why='Patt';return G},
 act=(G0,sd,a)=>{if(!a)return{err:'Ungültige Aktion.'};const G=clone(G0),S=G.S,me=S.t,op=me=='w'?'b':'w',k=a.k,e=m=>({err:m});
 if(G.ph=='over')return e('Das Spiel ist vorbei.');
 if(k=='resign'){G.ph='over';G.win=sd=='w'?'b':'w';G.why='Aufgabe';return{G}}
 if(sd!=me)return e('Du bist nicht dran.');
-const nk=t=>S.b.filter(p=>mineP(p,t)&&p.toLowerCase()!='k').length,toMove=()=>{G.ph='move';G.left=1;G.fx=null};
+G.lm2=null;
+const nk=t=>S.b.filter(p=>mineP(p,t)&&p.toLowerCase()!='k').length,toMove=()=>{G.ph='move';G.left=1;G.fx=null},bad=b=>!inChk(S)&&hitK(b,me);
 if(k=='draw'){if(G.ph!='draw')return e('Du hast schon eine Karte gezogen.');if(!G.deck.length)G.deck=deck();const c=G.deck.pop();G.card=c;G.made=0;G.msg='';
  if(typeof c=='number'){G.ph='move';G.left=c}
  else{const n=c=='+2'?Math.min(2,G.lost[me].length):c=='-2'?Math.min(2,nk(op)):(nk(me)&&nk(op)?1:0);
@@ -674,10 +681,13 @@ if(k=='rev'){if(G.ph!='fx'||G.fx.k!='rev')return e('Gerade keine +2-Wirkung.');c
  G.lost[me].splice(i,1);S.b[a.to]=a.p;G.lm=a.to;if(--G.fx.n<=0||!G.lost[me].length)toMove();fixCs(S);return{G:fin(G)}}
 if(k=='rm'){if(G.ph!='fx'||G.fx.k!='rm')return e('Gerade keine −2-Wirkung.');const p=S.b[a.sq];
  if(!p||!mineP(p,op)||p.toLowerCase()=='k')return e('Wähle eine gegnerische Figur (nicht den König).');
- G.lost[op].push(p);S.b[a.sq]='';G.lm=a.sq;if(--G.fx.n<=0||!nk(op))toMove();fixCs(S);return{G:fin(G)}}
+ const b2=S.b.slice();b2[a.sq]='';if(bad(b2))return e('Das würde deinen König in Schach setzen.');
+ G.lost[op].push(p);S.b=b2;G.lm=a.sq;if(--G.fx.n<=0||!nk(op))toMove();fixCs(S);return{G:fin(G)}}
 if(k=='sw'){if(G.ph!='fx'||G.fx.k!='sw')return e('Gerade kein Tausch.');const p=S.b[a.a],q=S.b[a.b];
  if(!p||!q||!mineP(p,me)||!mineP(q,op)||p.toLowerCase()=='k'||q.toLowerCase()=='k')return e('Wähle eine eigene und eine gegnerische Figur (keine Könige).');
- S.b[a.a]=flip(p);S.b[a.b]=flip(q);G.lm=a.b;toMove();fixCs(S);return{G:fin(G)}}
+ const b2=S.b.slice();b2[a.a]=q;b2[a.b]=p;b2.forEach((x,i)=>{if(x=='P'&&i<8)b2[i]='Q';if(x=='p'&&i>=56)b2[i]='q'});
+ if(bad(b2))return e('Das würde deinen König in Schach setzen.');
+ S.b=b2;G.lm=a.b;G.lm2=a.a;toMove();fixCs(S);return{G:fin(G)}}
 if(k=='skip'){if(G.ph!='fx')return e('Nichts zu überspringen.');toMove();return{G:fin(G)}}
 if(k=='mv'){if(G.ph!='move'||G.left<1)return e('Du musst erst eine Karte ziehen.');
  const ms=E.legal(S).filter(m=>m.f==a.f&&m.t==a.t),m=ms.find(x=>x.pr=='q')||ms[0];if(!m)return e('Dieser Zug ist nicht erlaubt.');
@@ -689,38 +699,43 @@ if(k=='mv'){if(G.ph!='move'||G.left<1)return e('Du musst erst eine Karte ziehen.
  return{G:fin(G)}}
 if(k=='end'){if(G.ph!='move'||G.made<1)return e('Mache erst mindestens einen Zug.');G.S={...S,t:op,ep:-1};G.ph='draw';G.card=null;G.left=0;G.made=0;return{G:fin(G)}}
 return e('Unbekannte Aktion.')};
-return{init,act,ok:okRev,legal:S=>E.legal(S),pub:G=>{const g=clone(G);g.dn=g.deck.length;delete g.deck;return g}}})({init:()=>init(),legal:s=>legal(s),mk:(s,m)=>mk(s,m),atk:(b,q,w)=>atk(b,q,w),kp:(b,w)=>kp(b,w),W:p=>W(p)});
-function unSend(a){if(UME){if(socket&&socket.connected)socket.emit('uno:act',{act:a});else toast('Keine Verbindung');return}
+return{init,act,ok:okRev,chk:inChk,legal:S=>E.legal(S),pub:G=>{const g=clone(G);g.dn=g.deck.length;delete g.deck;return g}}})({init:()=>init(),legal:s=>legal(s),mk:(s,m)=>mk(s,m),atk:(b,q,w)=>atk(b,q,w),kp:(b,w)=>kp(b,w),W:p=>W(p)});
+function unSend(a){if(a.k=='rev')uRev=null;if(UME){if(socket&&socket.connected)socket.emit('uno:act',{act:a});else toast('Keine Verbindung');return}
 const r=UNO.act(UG,UG.S.t,a);if(r.err){toast(r.err);return}UG=r.G;uSel=-1;uPick=[];if(r.G.ph!='fx')uRev=null;menu()}
-function unCell(i){const g=UG;if(!g||g.ph=='over')return;const S=g.S,t=S.t;if(UME&&UME!=t)return;const p=S.b[i],own=p&&W(p)==(t=='w');
-if(g.ph=='move'){if(uSel>=0&&UNO.legal(S).some(m=>m.f==uSel&&m.t==i)){const f=uSel;uSel=-1;unSend({k:'mv',f,t:i});return}uSel=own?i:-1;menu();return}
+function unCell(i){const g=UG;if(!g||g.ph=='over')return;const S=g.S,t=S.t;if(UME&&UME!=t){toast('Der Gegner ist dran.');return}const p=S.b[i],own=p&&W(p)==(t=='w'),K=p&&p.toLowerCase()=='k';
+if(g.ph=='draw'){toast('Zieh zuerst eine Karte: tippe auf den Stapel.');return}
+if(g.ph=='move'){const L=UNO.legal(S);if(uSel>=0&&L.some(m=>m.f==uSel&&m.t==i)){const f=uSel;uSel=-1;unSend({k:'mv',f,t:i});return}
+if(own){uSel=i;if(!L.some(m=>m.f==i))toast(UNO.chk(S)?'Dein König steht im Schach: rette ihn zuerst.':'Diese Figur kann gerade nicht ziehen.');menu();return}
+if(uSel>=0)toast('Dorthin darf diese Figur nicht ziehen.');uSel=-1;menu();return}
 if(g.ph=='fx'){const k=g.fx.k;
-if(k=='rev'){if(uRev&&!p)unSend({k:'rev',p:uRev,to:i});return}
-if(k=='rm'){if(p&&!own)unSend({k:'rm',sq:i});return}
-if(k=='sw'){if(own&&p.toLowerCase()!='k'){uPick=[i];menu()}else if(uPick.length&&p&&!own&&p.toLowerCase()!='k'){const a=uPick[0];uPick=[];unSend({k:'sw',a,b:i})}}}}
+if(k=='rev'){if(!uRev)toast('Wähle zuerst unten eine Figur aus.');else if(p)toast('Das Feld ist besetzt.');else unSend({k:'rev',p:uRev,to:i});return}
+if(k=='rm'){if(!p||own)toast('Tippe eine gegnerische Figur an.');else if(K)toast('Der König darf nicht entfernt werden.');else unSend({k:'rm',sq:i});return}
+if(k=='sw'){if(own&&!K){uPick=[i];menu()}else if(uPick.length&&p&&!own&&!K){const a=uPick[0];uPick=[];unSend({k:'sw',a,b:i})}else toast(uPick.length?'Tippe jetzt eine gegnerische Figur an (kein König).':'Tippe zuerst eine eigene Figur an (kein König).')}}}
 function unoScreen(){const g=UG;if(!g)return'<button class="bk" data-a="un-back">‹ Zurück</button><div class="mt">Uno-Schach</div><div class="ms">Keine Partie aktiv.</div>';
 const S=g.S,t=S.t,on=!!UME,mine=on?UME==t:true,fb=UME=='b',cs=Math.max(24,Math.min(46,Math.floor((Math.min(innerWidth,480)-36)/8))),over=g.ph=='over',
 nm=c=>UOPP&&UOPP[c]?UOPP[c].n:c=='w'?'Weiß':'Schwarz',isMine=p=>p&&W(p)==(t=='w'),NK=p=>p&&p.toLowerCase()!='k',
-mv=g.ph=='move'&&mine&&uSel>=0?UNO.legal(S).filter(m=>m.f==uSel).map(m=>m.t):[],fx=g.ph=='fx'&&mine?g.fx.k:'',
+chk=!over&&UNO.chk(S),ki=chk?S.b.indexOf(t=='w'?'K':'k'):-1;
+if(uRev&&!(g.lost[t]||[]).includes(uRev))uRev=null;
+const mv=g.ph=='move'&&mine&&uSel>=0?UNO.legal(S).filter(m=>m.f==uSel).map(m=>m.t):[],fx=g.ph=='fx'&&mine?g.fx.k:'',
 pc=p=>'<span class="'+(W(p)?'uw':'ub')+'">'+G[p.toLowerCase()]+'\uFE0E</span>',lp=a=>a.length?a.map(p=>G[p.toLowerCase()]).join(''):'–';
 let cells='';
-for(let vi=0;vi<64;vi++){const i=fb?63-vi:vi,p=S.b[i];let c='bxcell'+((((i>>3)+(i&7))&1)?' d':'')+(g.lm==i?' lm':'')+(i==uSel||uPick[0]==i?' sl':'');
+for(let vi=0;vi<64;vi++){const i=fb?63-vi:vi,p=S.b[i];let c='bxcell'+((((i>>3)+(i&7))&1)?' d':'')+(g.lm==i||g.lm2==i?' lm':'')+(i==uSel||uPick[0]==i?' sl':'')+(i==ki?' chk':'');
 if(mv.includes(i))c+=' tg'+(p?' cp':'');
 if(fx=='rm'&&p&&!isMine(p)&&NK(p))c+=' cp';
 if(fx=='sw'&&!uPick.length&&isMine(p)&&NK(p))c+=' pre';
 if(fx=='sw'&&uPick.length&&p&&!isMine(p)&&NK(p))c+=' cp';
 if(fx=='rev'&&uRev&&!p&&UNO.ok(uRev,i,t))c+=' tg';
 cells+='<div class="'+c+'" data-i="'+i+'">'+(p?pc(p):'')+'</div>'}
-const cd=g.card,cc=c=>typeof c=='number'?'uc'+(c%4):c=='+2'?'ucp':c=='-2'?'ucm':'ucs',ct=c=>typeof c=='number'?c:c=='+2'?'+2':c=='-2'?'−2':'⇄';
+const cd=g.card,cc=c=>typeof c=='number'?'uc'+(c%4):c=='+2'?'ucp':c=='-2'?'ucm':'ucs',ct=c=>typeof c=='number'?c:c=='+2'?'+2':c=='-2'?'−2':'⇄',ms=g.msg?'<div class="ms">'+esc(g.msg)+'</div>':'';
 let h='<button class="bk" data-a="un-back">‹ '+(on?'Verlassen':'Beenden')+'</button><div class="mt">Uno-Schach</div><div class="ms" style="margin-bottom:6px">'+(on?'Du bist <b>'+(UME=='w'?'Weiß':'Schwarz')+'</b> und stehst unten':'Lokal zu zweit')+' · '+(g.dn!=null?g.dn:g.deck.length)+' Karten im Stapel</div>';
 if(over)h+='<div class="bxwin">'+(g.win=='d'?'Unentschieden ('+g.why+')':'🏆 Sieger: <b>'+esc(nm(g.win))+'</b> · '+g.why)+'</div>';
-else{h+=on&&mine?'<div class="avturn me" style="--me:#2979ff;--mt:#fff">👉 Du bist dran!</div>':'<div class="avturn"><i class="avdot" style="background:'+(t=='w'?'#fff':'#111')+'"></i><span>'+(on?'Am Zug: <b>'+esc(nm(t))+'</b>':'<b>'+nm(t)+'</b> ist dran')+'</span></div>';
+else{h+=on&&mine?'<div class="avturn me" style="--me:#2979ff;--mt:#fff;min-height:58px;box-sizing:border-box">👉 Du bist dran!'+(chk?' ⚠ Schach!':'')+'</div>':'<div class="avturn" style="min-height:58px;box-sizing:border-box"><i class="avdot" style="background:'+(t=='w'?'#fff':'#111')+'"></i><span>'+(on?'Am Zug: <b>'+esc(nm(t))+'</b>':'<b>'+nm(t)+'</b> ist dran')+(chk?' · ⚠ Schach!':'')+'</span></div>';
 const sk=mine?'<button class="chip" data-a="un-skip" style="margin-top:6px">Überspringen</button>':'';let inf='';
-if(g.ph=='draw')inf=mine?'<b>Karte ziehen</b><div class="ms">Tippe auf den Stapel.</div>':'<div class="ms">'+esc(nm(t))+' zieht eine Karte …</div>';
-else if(g.ph=='move')inf='<b>'+g.left+(g.left==1?' Zug':' Züge')+' übrig</b>'+(g.msg?'<div class="ms">'+esc(g.msg)+'</div>':'')+(mine&&g.made>0?'<button class="chip" data-a="un-end" style="margin-top:6px">Zug beenden</button>':'');
+if(g.ph=='draw')inf=(mine?'<b>Karte ziehen</b><div class="ms">Tippe auf den Stapel.</div>':'<div class="ms">'+esc(nm(t))+' zieht eine Karte …</div>')+ms;
+else if(g.ph=='move')inf='<b>Zug '+(g.made+1)+' von '+(g.made+g.left)+'</b>'+ms+(mine&&g.made>0?'<button class="chip" data-a="un-end" style="margin-top:6px">Zug beenden</button>':'');
 else if(g.fx.k=='rev')inf='<b>+2: Figuren zurückholen</b> (noch '+g.fx.n+')<div class="ms">Wähle eine Figur, dann ein freies Feld in deinen ersten zwei Reihen.</div>'+(mine?'<div class="unlost">'+g.lost[t].map(p=>'<button class="unlp'+(uRev==p?' on':'')+'" data-a="un-lp" data-p="'+p+'">'+pc(p)+'</button>').join('')+'</div>'+sk:'');
 else if(g.fx.k=='rm')inf='<b>−2: Figuren entfernen</b> (noch '+g.fx.n+')<div class="ms">Tippe gegnerische Figuren an (kein König).</div>'+sk;
-else inf='<b>⇄ Tausch</b><div class="ms">Tippe erst eine eigene, dann eine gegnerische Figur (kein König). Beide wechseln die Seite.</div>'+sk;
+else inf='<b>⇄ Tausch</b><div class="ms">Tippe erst eine eigene, dann eine gegnerische Figur (kein König). Die beiden Figuren tauschen die Felder.</div>'+sk;
 h+='<div class="unrow">'+(g.ph=='draw'?(mine?'<button class="uncard back" data-a="un-draw" aria-label="Karte ziehen">UNO</button>':'<div class="uncard back">UNO</div>'):'<div class="uncard '+cc(cd)+'">'+ct(cd)+'</div>')+'<div style="flex:1;min-width:0">'+inf+'</div></div>'}
 h+='<div class="bxavw'+(on&&mine&&!over?' mine':'')+'" style="--cs:'+cs+'px;--me:#2979ff;margin-top:10px"><div class="bxav" style="grid-template-columns:repeat(8,var(--cs))">'+cells+'</div></div>';
 h+='<div class="ms" style="margin-top:8px">Verloren · Weiß: '+lp(g.lost.w)+' · Schwarz: '+lp(g.lost.b)+'</div>';
@@ -729,7 +744,7 @@ return h}
 function unoLobbyHtml(){const p=PT,L=isLead(),sel=usel.filter(k=>p.members.some(m=>m.k==k)).slice(0,2);let h='';
 if(UG&&UME&&UG.ph!='over')h+='<button class="go" data-a="un-go" style="margin-bottom:10px">🃏 Zur laufenden Partie</button>';
 h+=bsec('Spieler wählen (2)',p.members.map(m=>chip(esc(m.n)+(sel.includes(m.k)?' ✓':'')+(m.on?'':' (offline)'),sel.includes(m.k),L?'data-a="pt-usel" data-k="'+esc(m.k)+'"':'disabled')).join(''));
-h+='<div class="ms" style="margin-top:8px">Schach mit Uno-Karten: Vor jedem Zug wird eine Karte gezogen. Zahl = so viele Züge am Stück, +2 holt zwei gefallene Figuren zurück, −2 entfernt zwei gegnerische Figuren, ⇄ tauscht eine eigene mit einer gegnerischen Figur (nie den König).</div>';
+h+='<div class="ms" style="margin-top:8px">Schach mit Uno-Karten: Vor jedem Zug wird eine Karte gezogen. Zahl = so viele Züge am Stück, +2 holt zwei gefallene Figuren zurück, −2 entfernt zwei gegnerische Figuren, ⇄ lässt eine eigene und eine gegnerische Figur die Felder tauschen (nie den König).</div>';
 if(L)h+='<button class="go" data-a="pt-ustart" style="margin-top:10px"'+(sel.length==2?'':' disabled')+'>🃏 Spiel starten ('+sel.length+'/2)</button>';
 return h}
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('.bxcell[data-i]');if(c&&scr=='uno'&&mo&&UG)unCell(+c.dataset.i)});
