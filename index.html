@@ -129,7 +129,7 @@ button:focus-visible{outline:3px solid #2979ff;outline-offset:2px}
 .bxtop{display:flex;align-items:center;gap:8px;margin-bottom:10px}.bxtop .bxcode{flex:1;font-size:24px;text-align:center}
 .bxmem{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .bxmc{display:inline-flex;align-items:center;gap:4px;padding:3px 9px 3px 4px;border-radius:999px;background:var(--surface);border:1px solid var(--border-strong);font-size:13px}.bxmc.off{opacity:.62}.bxmc i{font-style:normal;cursor:pointer;opacity:.75;padding:0 3px}.bxmc i.bxstatus{cursor:default;padding:0;opacity:1}.bxstatus{width:7px;height:7px;display:inline-block;border-radius:50%;margin:0 2px}.bxstatus.online{background:#00c853;box-shadow:0 0 0 2px rgba(0,200,83,.14)}.bxstatus.offline{background:#9e9e9e}.bxmem{display:flex;gap:7px;flex-wrap:wrap;padding:10px;background:rgba(127,127,127,.08);border:1px solid var(--border-strong);border-radius:14px;margin:8px 0 14px}.bxmc{min-height:30px}
-.bxseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}.bxsg{min-height:64px;justify-content:center}
+.bxseg{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:7px;margin:10px 0}.bxsg{min-height:64px;justify-content:center}
 .bxsg{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-primary);font-size:12px;font-weight:600;min-height:0;cursor:pointer}.bxsg span{font-size:20px}.bxsg.on{border-color:#2979ff;background:rgba(41,121,255,.14);box-shadow:0 0 0 2px rgba(41,121,255,.3)}.bxsg:disabled{opacity:1;cursor:default}
 .bxdesc{margin:8px 2px 10px}.bxset{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:8px 0 14px;padding:8px 10px;background:rgba(127,127,127,.08);border:1px solid var(--border-strong);border-radius:12px}
 
@@ -269,6 +269,13 @@ input{-webkit-user-select:text;user-select:text;font:inherit}
 .ptfr{display:flex;align-items:center;gap:10px;padding:6px 0}.ptfn{flex:1;min-width:0;display:flex;flex-direction:column}.ptfn small{color:var(--text-secondary);font-size:12px}
 @keyframes mdup{from{transform:translateY(40px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.mdp{animation:none}}
+.unrow{display:flex;align-items:center;gap:12px;margin:8px 0}
+.uncard{flex:none;width:64px;height:92px;border-radius:12px;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.35);font-family:inherit;animation:avpop .4s cubic-bezier(.2,1.4,.4,1)}
+button.uncard{cursor:pointer}.uncard.back{background:repeating-linear-gradient(45deg,#1b1b1b,#1b1b1b 6px,#333 6px,#333 12px);font-size:17px;font-style:italic;letter-spacing:1px}
+.uc0{background:#e53935}.uc1{background:#f4a300}.uc2{background:#2e9d46}.uc3{background:#1e66d0}.ucp{background:#8e24aa}.ucm{background:#ef6c00}.ucs{background:#00897b}
+.unlost{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.unlp{font-size:26px;line-height:1;padding:6px 9px;border-radius:10px;border:2px solid var(--border-strong);background:rgba(127,127,127,.15);cursor:pointer}.unlp.on{border-color:#2979ff;background:rgba(41,121,255,.25)}
+.bxcell .uw,.unlp .uw{color:#fff;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 2px #000}.bxcell .ub,.unlp .ub{color:#161616;text-shadow:0 0 1px rgba(255,255,255,.6)}
+@media (prefers-reduced-motion:reduce){.uncard{animation:none}}
 </style>
 </head>
 <body>
@@ -340,7 +347,7 @@ try{pmOn=localStorage.getItem('chessPm')=='1';FRN=JSON.parse(localStorage.getIte
 const toast=t=>{let e=$('tt');if(!e){e=document.createElement('div');e.id='tt';document.body.appendChild(e)}e.textContent=t;e.className='on';clearTimeout(e._t);e._t=setTimeout(()=>{e.className=''},3200)};
 const showIv=()=>{let e=$('iv');if(!e){e=document.createElement('div');e.id='iv';document.body.appendChild(e);e.onclick=ev=>{const b=ev.target.closest('button');if(!b||!ivs.length)return;const v=ivs.shift(),ok=b.dataset.a=='ok';
 if(v.kind=='party'){if(ok){const s=ensureSocket();if(s){pc=v.code;ptAuto=1;if(mo)scr='join';onlineStatus='Verbinde mit Party…';s.emit('party:join',{code:v.code});menu()}}}else socket?.emit('invite:reply',{id:v.id,accept:ok});showIv()}}
-const v=ivs[0];e.style.display=v?'flex':'none';if(v)e.innerHTML='<div style="flex:1;min-width:0">'+av(v.a)+'<b>'+esc(v.n)+'</b> '+(v.kind=='party'?'lädt dich in seine Party ein':'fordert dich heraus · '+v.tc+' Min')+'</div><button class="ivb ok" data-a="ok">'+(v.kind=='party'?'Beitreten':'Annehmen')+'</button><button class="ivb" data-a="no">Ablehnen</button>'};
+const v=ivs[0];e.style.display=v?'flex':'none';if(v)e.innerHTML='<div style="flex:1;min-width:0">'+av(v.a)+'<b>'+esc(v.n)+'</b> '+(v.kind=='party'?'lädt dich in seine Party ein':v.mode=='uno'?'fordert dich zu Uno-Schach heraus':'fordert dich heraus · '+v.tc+' Min')+'</div><button class="ivb ok" data-a="ok">'+(v.kind=='party'?'Beitreten':'Annehmen')+'</button><button class="ivb" data-a="no">Ablehnen</button>'};
 const frRows=()=>FR.length?FR.map(f=>'<div class="cd" style="cursor:default;min-height:0;padding:10px 12px;margin-bottom:8px">'+av(f.a)+'<span class="ct"><span class="c1">'+esc(f.n)+adb(f.adm)+'</span><span class="c2">Elo '+f.e+' · '+(f.on?(f.busy?'🎮 im Spiel':'🟢 online'):'⚫ offline')+'</span></span><button class="pn mbn" data-a="finv" data-n="'+esc(f.n)+'"'+(f.on&&!f.busy?'':' disabled style="opacity:.4"')+'>⚔ Spielen</button><button class="pn" data-a="fdel" data-n="'+esc(f.n)+'" aria-label="Entfernen">×</button></div>').join(''):'<div class="ms">Noch keine Freunde. Gib oben einen Namen ein.</div>';
 const myc=()=>mode=='online'?onlineSide:'w';
 const canPre=()=>vs&&pmOn&&!TMI&&started&&!mo&&!I.end&&!to&&S.t!=myc();
@@ -356,12 +363,13 @@ const APPV='2026-12-01-4p-look';let lat=80;const lats=[];
 const syncCk=c=>{if(!c||mode!='online'||!started)return;ck.w=Math.max(0,c.w);ck.b=Math.max(0,c.b);if(H.length&&!I.end)ck[S.t]=Math.max(0,ck[S.t]-lat);lt=Date.now();rt()};
 const pingSrv=()=>{if(!socket||!socket.connected)return;const t0=Date.now();socket.emit('ping:t',res=>{lats.push((Date.now()-t0)/2);if(lats.length>6)lats.shift();lat=Math.round(Math.min(...lats));if(res&&res.ck)syncCk(res.ck)})};
 // ================= Partys: Normal, Turnier, Alle gegen Alle, Team =================
-let PT=null,TMI=null,tgNext=null,inPt=0,SPC=null,AVG=null,avSel=-1,avCs=0,avPre=[],avArr=[],avPen=0,avFxQ=null,avLk='',avPreT=0,avDr=null,ptFr=0,ptInv=new Set(),USRQ=null,LMV=null,mdF='',avPmOn=(()=>{try{return localStorage.getItem('avpm')!=='0'}catch(x){return 1}})(),ptAuto=0,tsel=null,asel=null;
+let PT=null,TMI=null,tgNext=null,inPt=0,SPC=null,AVG=null,avSel=-1,avCs=0,avPre=[],avArr=[],avPen=0,avFxQ=null,avLk='',avPreT=0,avDr=null,UG=null,UME=null,UID=null,UOPP=null,uSel=-1,uPick=[],uRev=null,usel=[],ptFr=0,ptInv=new Set(),USRQ=null,LMV=null,mdF='',avPmOn=(()=>{try{return localStorage.getItem('avpm')!=='0'}catch(x){return 1}})(),ptAuto=0,tsel=null,asel=null;
 const meK=()=>P?P.name.toLowerCase():'';
 const isLead=()=>!!(PT&&PT.leader===meK());
 const nk=k=>(PT&&PT.names&&PT.names[k])||k;
 const myG=()=>{const m=PT&&PT.members.find(x=>x.k==meK());return m&&m.g};
 const MODEI=[{m:'normal',i:'♟',n:'Normal',d:'Klassisches Schach. Der Leiter bestimmt die Paarungen, mehrere Partien laufen gleichzeitig.'},{m:'tournament',i:'🏆',n:'Turnier',d:'K.-o.-System mit Turnierbaum, Freilos bei ungerader Zahl und Zuschauen.'},{m:'ava',i:'⚔️',n:'Alle gegen Alle',d:'Großes Brett: Jeder gegen jeden. Wer seinen König verliert, scheidet aus.'},{m:'team',i:'👥',n:'Team',d:'Mehrere Spieler steuern eine Farbe und ziehen abwechselnd.'}];
+MODEI.push({m:'uno',i:'🃏',n:'Uno',d:'Schach mit Uno-Karten: Karte ziehen, mehrere Züge am Stück, +2, −2 und Tausch. Zwei Spieler der Party treten gegeneinander an.'});
 const TCCH=[1,3,5,10,15,30],TEAMCOL=['#ffffff','#1a1a1a','#e53935','#1e88e5','#43a047','#fdd835','#8e24aa','#fb8c00','#00acc1','#d81b60'];
 const chip=(t,on,at)=>'<button class="chip'+(on?' on':'')+'" '+at+'>'+t+'</button>';
 const bsec=(t,b)=>'<div class="bxt">'+t+'</div>'+b;
@@ -370,7 +378,7 @@ const tselList=()=>tsel?tsel.filter(k=>PT.members.some(m=>m.k==k)):PT.members.ma
 const aselList=()=>((asel?asel.filter(k=>PT.members.some(m=>m.k==k)):PT.members.filter(m=>m.on).map(m=>m.k))).slice(0,4);
 const em=(ev,x)=>{if(socket&&socket.connected)socket.emit(ev,x);else toast('Keine Verbindung zum Server.')};
 
-function settingsHtml(L){const p=PT,st=p.settings;
+function settingsHtml(L){const p=PT,st=p.settings;if(p.mode=='uno')return'';
 if(p.mode=='ava')return'<div class="bxset"><span class="bxs">Zeit pro Zug&nbsp;</span>'+[[0,'Aus'],[30,'30 s'],[60,'60 s'],[120,'2 Min']].map(([v,t])=>chip(t,st.move==v,L?'data-a="pt-mv" data-v="'+v+'"':'disabled')).join('')+'</div>';
 let h='<div class="bxset"><span class="bxs">Zeit&nbsp;</span>'+TCCH.map(v=>chip(v+' Min',st.tc==v,L?'data-a="pt-tc" data-v="'+v+'"':'disabled')).join('')+(L?chip('−',0,'data-a="pt-tcd" data-v="-1"')+'<span class="chip'+(TCCH.includes(st.tc)?'':' on')+'" style="display:inline-block">'+st.tc+' Min</span>'+chip('+',0,'data-a="pt-tcd" data-v="1"'):TCCH.includes(st.tc)?'':'<span class="chip on" style="display:inline-block">'+st.tc+' Min</span>')+'</div>';
 if(p.mode=='normal')h+='<div class="bxinfo">Partien starten erst, wenn der Leiter auf „Start“ drückt.</div>';
@@ -425,7 +433,7 @@ let h='<div class="pthd"><button class="bk" data-a="pt-leave" style="margin:0">�
 h+='<div class="ptc"><div class="pth">Spieler<span>'+p.members.length+' von 64</span></div><div class="bxmem">'+p.members.map(m=>'<span class="bxmc'+(m.on?'':' off')+'" title="'+(m.on?'Online':'Offline')+'">'+av(m.a)+'<b>'+esc(m.n)+'</b><i class="bxstatus '+(m.on?'online':'offline')+'"></i>'+adb(m.adm)+(m.k==p.leader?' 👑':'')+(m.g?' 🎮':'')+(L&&m.k!=p.leader?'<i data-a="pt-lead" data-k="'+esc(m.k)+'" title="Zum Leiter machen">👑</i><i data-a="pt-kick" data-k="'+esc(m.k)+'" title="Entfernen">✕</i>':'')+'</span>').join('')+'</div></div>';
 h+='<div class="ptc"><div class="pth"'+(ptFr?'':' style="margin:0"')+'>Freunde<button class="chip'+(ptFr?' on':'')+'" data-a="pt-fr">'+(ptFr?'Schließen':'👥 Freunde')+'</button></div>'+(ptFr?ptFrHtml():'')+'</div>';
 h+='<div class="ptc"><div class="pth">Modus'+(L?'':'<span>nur der Leiter ändert das</span>')+'</div><div class="bxseg">'+MODEI.map(x=>'<button class="bxsg'+(p.mode==x.m?' on':'')+'" '+(L?'data-a="pt-mode" data-m="'+x.m+'"':'disabled')+'><span>'+x.i+'</span>'+x.n+'</button>').join('')+'</div><div class="ms bxdesc">'+md.d+'</div>'+settingsHtml(L)+'</div>';
-h+='<div class="ptc">'+(p.mode=='normal'?normalHtml():p.mode=='tournament'?tourHtml():p.mode=='team'?teamHtml():avaLobbyHtml())+'</div>';
+h+='<div class="ptc">'+(p.mode=='uno'?unoLobbyHtml():p.mode=='normal'?normalHtml():p.mode=='tournament'?tourHtml():p.mode=='team'?teamHtml():avaLobbyHtml())+'</div>';
 const lv=liveHtml();if(lv)h+='<div class="ptc">'+lv+'</div>';
 if(!myG())h+='<button class="chip" data-a="pt-bot" style="margin-top:2px;width:100%;padding:12px">🤖 Gegen Bot trainieren</button>';
 return h}
@@ -612,21 +620,119 @@ if(a=='fr-can'){em('friend:cancel',{name:d.n});return}
 if(a=='md-x'){mdF='';showMd();return}
 if(a=='md-go'){const n=mdF;mdF='';showMd();if(socket?.connected)socket.emit('invite:send',{name:n,tc:+d.tc});return}
 if(a=='pt-fr'){ptFr=ptFr?0:1;if(ptFr&&socket&&socket.connected)socket.emit('friend:list');menu();return}
-if(a=='pt-finv'){if(!socket||!socket.connected)return;const k=String(d.n).toLowerCase();ptInv.add(k);socket.emit('party:invite',{name:d.n});setTimeout(()=>{ptInv.delete(k);if(scr=='plobby'&&ptFr&&mo)menu()},30000);menu();return}}
+if(a=='pt-finv'){if(!socket||!socket.connected)return;const k=String(d.n).toLowerCase();ptInv.add(k);socket.emit('party:invite',{name:d.n});setTimeout(()=>{ptInv.delete(k);if(scr=='plobby'&&ptFr&&mo)menu()},30000);menu();return}
+if(a=='md-uno'){const n=mdF;mdF='';showMd();if(socket?.connected)socket.emit('invite:send',{name:n,mode:'uno'});return}
+if(a=='un-local'){UG=UNO.init();UME=null;UID=null;UOPP=null;uSel=-1;uPick=[];uRev=null;mo=true;scr='uno';mm='';show();return}
+if(a=='un-go'){mo=true;scr='uno';mm='';show();return}
+if(a=='un-draw'){unSend({k:'draw'});return}
+if(a=='un-end'){unSend({k:'end'});return}
+if(a=='un-skip'){uRev=null;uPick=[];unSend({k:'skip'});return}
+if(a=='un-lp'){uRev=uRev==d.p?null:d.p;menu();return}
+if(a=='un-res'){if(confirm('Wirklich aufgeben?'))unSend({k:'resign'});return}
+if(a=='un-back'){const run=UG&&UG.ph!='over';if(run&&!confirm(UME?'Partie aufgeben und verlassen?':'Partie abbrechen?'))return;if(run&&UME&&socket)socket.emit('uno:act',{act:{k:'resign'}});UG=null;UME=null;UID=null;mo=true;scr=(inPt&&PT)?'plobby':'home';mm='';show();return}
+if(a=='pt-usel'){const k=d.k;usel=usel.includes(k)?usel.filter(x=>x!=k):usel.concat(k).slice(-2);menu();return}
+if(a=='pt-ustart'){if(socket&&socket.connected)socket.emit('uno:pstart',{keys:usel});return}}
 document.addEventListener('click',aendClick);
 function aendHandlers(){
 socket.on('friend:request',d=>{toast('👥 '+d.n+' möchte dein Freund sein')});
 socket.on('friend:accepted',d=>{toast('✓ '+d.n+' hat deine Anfrage angenommen')});
 socket.on('friend:refresh',()=>{if(socket&&socket.connected)socket.emit('friend:list')});
-socket.on('party:invited',d=>{const id='p'+d.code;if(ivs.some(v=>v.id==id))return;ivs.push({id,kind:'party',code:d.code,n:d.n,a:d.a});showIv();setTimeout(()=>{ivs=ivs.filter(v=>v.id!=id);showIv()},60000)})}
+socket.on('party:invited',d=>{const id='p'+d.code;if(ivs.some(v=>v.id==id))return;ivs.push({id,kind:'party',code:d.code,n:d.n,a:d.a});showIv();setTimeout(()=>{ivs=ivs.filter(v=>v.id!=id);showIv()},60000)});
+socket.on('uno:state',d=>{const nw=UID!=d.id;UG=d.G;UID=d.id;UME=d.side;UOPP={w:d.w,b:d.b};if(nw){uSel=-1;uPick=[];uRev=null}
+if(nw||scr=='uno'){mo=true;scr='uno';mm='';if(nw)show();else menu()}
+if(UG.ph=='draw'&&UG.S.t==UME){try{navigator.vibrate&&navigator.vibrate([100,60,100])}catch(x){}}});
+socket.on('uno:err',d=>toast(d.why));
+socket.on('connect',()=>setTimeout(()=>socket.emit('uno:resume'),1500))}
 const MDS=[['⚡','Bullet',1],['🔥','Blitz',3],['⏱','Schnell',5],['♟','Klassisch',10]];
 function showMd(){let e=$('md');if(!e){e=document.createElement('div');e.id='md';document.body.appendChild(e);e.onclick=ev=>{if(ev.target===e){mdF='';showMd()}}}
 e.style.display=mdF?'flex':'none';if(!mdF)return;
-e.innerHTML='<div class="mdp"><div class="mdt">Spielmodus wählen</div><div class="ms" style="margin-bottom:4px">Gegen <b>'+esc(mdF)+'</b> · Freundes-Spiel ohne Gold und Elo</div>'+MDS.map(x=>'<button class="mdb" data-a="md-go" data-tc="'+x[2]+'"><span class="mdi">'+x[0]+'</span><span class="mdn"><b>'+x[1]+'</b><small>'+x[2]+' Min pro Spieler</small></span></button>').join('')+'<button class="mdx" data-a="md-x">Abbrechen</button></div>'}
+e.innerHTML='<div class="mdp"><div class="mdt">Spielmodus wählen</div><div class="ms" style="margin-bottom:4px">Gegen <b>'+esc(mdF)+'</b> · Freundes-Spiel ohne Gold und Elo</div>'+MDS.map(x=>'<button class="mdb" data-a="md-go" data-tc="'+x[2]+'"><span class="mdi">'+x[0]+'</span><span class="mdn"><b>'+x[1]+'</b><small>'+x[2]+' Min pro Spieler</small></span></button>').join('')+'<button class="mdb" data-a="md-uno"><span class="mdi">🃏</span><span class="mdn"><b>Uno-Schach</b><small>Karte ziehen, mehrere Züge, +2 / −2 / Tausch</small></span></button><button class="mdx" data-a="md-x">Abbrechen</button></div>'}
 // ---------- 3) Party: Freunde einladen ----------
 function ptFrHtml(){const mem=new Set((PT?PT.members:[]).map(m=>m.k));if(!FR.length)return'<div class="ms">Noch keine Freunde. Füge welche im Freunde-Menü hinzu.</div>';
 return FR.map(f=>{const k=f.n.toLowerCase(),inP=mem.has(k),sent=ptInv.has(k),can=f.on&&!f.busy&&!inP&&!sent;
 return'<div class="ptfr">'+av(f.a)+'<span class="ptfn"><b>'+esc(f.n)+'</b><small>'+(inP?'✓ in der Party':f.on?(f.busy?'🎮 im Spiel':'🟢 online'):'⚫ offline')+'</small></span><button class="chip'+(sent?' on':'')+'" data-a="pt-finv" data-n="'+esc(f.n)+'"'+(can?'':' disabled')+'>'+(sent?'✓ Eingeladen':'Einladen')+'</button></div>'}).join('')}
+const UNO=(E=>{
+const W=E.W,flip=p=>W(p)?p.toLowerCase():p.toUpperCase(),clone=o=>JSON.parse(JSON.stringify(o)),mineP=(p,t)=>!!p&&W(p)==(t=='w'),
+deck=()=>{const d=[];[4,4,3,3,2,2,1,1,1].forEach((n,i)=>{for(let j=0;j<n;j++)d.push(i+1)});['+2','-2','sw'].forEach(c=>{for(let j=0;j<3;j++)d.push(c)});for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d},
+okRev=(p,sq,t)=>t=='w'?(p.toLowerCase()=='p'?sq>=48&&sq<56:sq>=48):(p.toLowerCase()=='p'?sq>=8&&sq<16:sq<16),
+inChk=S=>{const w=S.t=='w';return E.atk(S.b,E.kp(S.b,w),!w)},
+fixCs=S=>{if(typeof S.cs!='string')return;const b=S.b;S.cs=S.cs.split('').filter(f=>f=='K'?b[60]=='K'&&b[63]=='R':f=='Q'?b[60]=='K'&&b[56]=='R':f=='k'?b[4]=='k'&&b[7]=='r':b[4]=='k'&&b[0]=='r').join('')},
+init=()=>({S:E.init(),ph:'draw',card:null,left:0,made:0,fx:null,lost:{w:[],b:[]},deck:deck(),win:null,why:'',msg:'',lm:null}),
+fin=G=>{if(G.ph=='over')return G;const S=G.S;if((G.ph=='draw'||(G.ph=='move'&&!G.made))&&!E.legal(S).length){const c=inChk(S);G.ph='over';G.win=c?(S.t=='w'?'b':'w'):'d';G.why=c?'Schachmatt':'Patt'}return G},
+act=(G0,sd,a)=>{if(!a)return{err:'Ungültige Aktion.'};const G=clone(G0),S=G.S,me=S.t,op=me=='w'?'b':'w',k=a.k,e=m=>({err:m});
+if(G.ph=='over')return e('Das Spiel ist vorbei.');
+if(k=='resign'){G.ph='over';G.win=sd=='w'?'b':'w';G.why='Aufgabe';return{G}}
+if(sd!=me)return e('Du bist nicht dran.');
+const nk=t=>S.b.filter(p=>mineP(p,t)&&p.toLowerCase()!='k').length,toMove=()=>{G.ph='move';G.left=1;G.fx=null};
+if(k=='draw'){if(G.ph!='draw')return e('Du hast schon eine Karte gezogen.');if(!G.deck.length)G.deck=deck();const c=G.deck.pop();G.card=c;G.made=0;G.msg='';
+ if(typeof c=='number'){G.ph='move';G.left=c}
+ else{const n=c=='+2'?Math.min(2,G.lost[me].length):c=='-2'?Math.min(2,nk(op)):(nk(me)&&nk(op)?1:0);
+  if(n){G.ph='fx';G.fx={k:c=='+2'?'rev':c=='-2'?'rm':'sw',n}}else{G.ph='move';G.left=1;G.msg='Die Karte hatte keine Wirkung.'}}
+ return{G:fin(G)}}
+if(k=='rev'){if(G.ph!='fx'||G.fx.k!='rev')return e('Gerade keine +2-Wirkung.');const i=G.lost[me].indexOf(a.p);
+ if(i<0||!Number.isInteger(a.to)||a.to<0||a.to>63||S.b[a.to]||!okRev(a.p,a.to,me))return e('Dort kann die Figur nicht zurückkehren.');
+ G.lost[me].splice(i,1);S.b[a.to]=a.p;G.lm=a.to;if(--G.fx.n<=0||!G.lost[me].length)toMove();fixCs(S);return{G:fin(G)}}
+if(k=='rm'){if(G.ph!='fx'||G.fx.k!='rm')return e('Gerade keine −2-Wirkung.');const p=S.b[a.sq];
+ if(!p||!mineP(p,op)||p.toLowerCase()=='k')return e('Wähle eine gegnerische Figur (nicht den König).');
+ G.lost[op].push(p);S.b[a.sq]='';G.lm=a.sq;if(--G.fx.n<=0||!nk(op))toMove();fixCs(S);return{G:fin(G)}}
+if(k=='sw'){if(G.ph!='fx'||G.fx.k!='sw')return e('Gerade kein Tausch.');const p=S.b[a.a],q=S.b[a.b];
+ if(!p||!q||!mineP(p,me)||!mineP(q,op)||p.toLowerCase()=='k'||q.toLowerCase()=='k')return e('Wähle eine eigene und eine gegnerische Figur (keine Könige).');
+ S.b[a.a]=flip(p);S.b[a.b]=flip(q);G.lm=a.b;toMove();fixCs(S);return{G:fin(G)}}
+if(k=='skip'){if(G.ph!='fx')return e('Nichts zu überspringen.');toMove();return{G:fin(G)}}
+if(k=='mv'){if(G.ph!='move'||G.left<1)return e('Du musst erst eine Karte ziehen.');
+ const ms=E.legal(S).filter(m=>m.f==a.f&&m.t==a.t),m=ms.find(x=>x.pr=='q')||ms[0];if(!m)return e('Dieser Zug ist nicht erlaubt.');
+ const cp=S.b[m.t]||(m.ep?S.b[m.t+(W(S.b[m.f])?8:-8)]:''),n=E.mk(S,m);G.lm=m.t;
+ if(cp&&cp.toLowerCase()=='k'){G.S=n;G.ph='over';G.win=me;G.why='König geschlagen';return{G}}
+ if(cp)G.lost[W(cp)?'w':'b'].push(cp);G.made++;G.left--;
+ if(G.left>0&&E.legal({...n,t:me,ep:-1}).length)G.S={...n,t:me,ep:-1};
+ else{G.S=n;G.ph='draw';G.card=null;G.left=0;G.made=0}
+ return{G:fin(G)}}
+if(k=='end'){if(G.ph!='move'||G.made<1)return e('Mache erst mindestens einen Zug.');G.S={...S,t:op,ep:-1};G.ph='draw';G.card=null;G.left=0;G.made=0;return{G:fin(G)}}
+return e('Unbekannte Aktion.')};
+return{init,act,ok:okRev,legal:S=>E.legal(S),pub:G=>{const g=clone(G);g.dn=g.deck.length;delete g.deck;return g}}})({init:()=>init(),legal:s=>legal(s),mk:(s,m)=>mk(s,m),atk:(b,q,w)=>atk(b,q,w),kp:(b,w)=>kp(b,w),W:p=>W(p)});
+function unSend(a){if(UME){if(socket&&socket.connected)socket.emit('uno:act',{act:a});else toast('Keine Verbindung');return}
+const r=UNO.act(UG,UG.S.t,a);if(r.err){toast(r.err);return}UG=r.G;uSel=-1;uPick=[];if(r.G.ph!='fx')uRev=null;menu()}
+function unCell(i){const g=UG;if(!g||g.ph=='over')return;const S=g.S,t=S.t;if(UME&&UME!=t)return;const p=S.b[i],own=p&&W(p)==(t=='w');
+if(g.ph=='move'){if(uSel>=0&&UNO.legal(S).some(m=>m.f==uSel&&m.t==i)){const f=uSel;uSel=-1;unSend({k:'mv',f,t:i});return}uSel=own?i:-1;menu();return}
+if(g.ph=='fx'){const k=g.fx.k;
+if(k=='rev'){if(uRev&&!p)unSend({k:'rev',p:uRev,to:i});return}
+if(k=='rm'){if(p&&!own)unSend({k:'rm',sq:i});return}
+if(k=='sw'){if(own&&p.toLowerCase()!='k'){uPick=[i];menu()}else if(uPick.length&&p&&!own&&p.toLowerCase()!='k'){const a=uPick[0];uPick=[];unSend({k:'sw',a,b:i})}}}}
+function unoScreen(){const g=UG;if(!g)return'<button class="bk" data-a="un-back">‹ Zurück</button><div class="mt">Uno-Schach</div><div class="ms">Keine Partie aktiv.</div>';
+const S=g.S,t=S.t,on=!!UME,mine=on?UME==t:true,fb=UME=='b',cs=Math.max(24,Math.min(46,Math.floor((Math.min(innerWidth,480)-36)/8))),over=g.ph=='over',
+nm=c=>UOPP&&UOPP[c]?UOPP[c].n:c=='w'?'Weiß':'Schwarz',isMine=p=>p&&W(p)==(t=='w'),NK=p=>p&&p.toLowerCase()!='k',
+mv=g.ph=='move'&&mine&&uSel>=0?UNO.legal(S).filter(m=>m.f==uSel).map(m=>m.t):[],fx=g.ph=='fx'&&mine?g.fx.k:'',
+pc=p=>'<span class="'+(W(p)?'uw':'ub')+'">'+G[p.toLowerCase()]+'\uFE0E</span>',lp=a=>a.length?a.map(p=>G[p.toLowerCase()]).join(''):'–';
+let cells='';
+for(let vi=0;vi<64;vi++){const i=fb?63-vi:vi,p=S.b[i];let c='bxcell'+((((i>>3)+(i&7))&1)?' d':'')+(g.lm==i?' lm':'')+(i==uSel||uPick[0]==i?' sl':'');
+if(mv.includes(i))c+=' tg'+(p?' cp':'');
+if(fx=='rm'&&p&&!isMine(p)&&NK(p))c+=' cp';
+if(fx=='sw'&&!uPick.length&&isMine(p)&&NK(p))c+=' pre';
+if(fx=='sw'&&uPick.length&&p&&!isMine(p)&&NK(p))c+=' cp';
+if(fx=='rev'&&uRev&&!p&&UNO.ok(uRev,i,t))c+=' tg';
+cells+='<div class="'+c+'" data-i="'+i+'">'+(p?pc(p):'')+'</div>'}
+const cd=g.card,cc=c=>typeof c=='number'?'uc'+(c%4):c=='+2'?'ucp':c=='-2'?'ucm':'ucs',ct=c=>typeof c=='number'?c:c=='+2'?'+2':c=='-2'?'−2':'⇄';
+let h='<button class="bk" data-a="un-back">‹ '+(on?'Verlassen':'Beenden')+'</button><div class="mt">Uno-Schach</div><div class="ms" style="margin-bottom:6px">'+(on?'Du bist <b>'+(UME=='w'?'Weiß':'Schwarz')+'</b> und stehst unten':'Lokal zu zweit')+' · '+(g.dn!=null?g.dn:g.deck.length)+' Karten im Stapel</div>';
+if(over)h+='<div class="bxwin">'+(g.win=='d'?'Unentschieden ('+g.why+')':'🏆 Sieger: <b>'+esc(nm(g.win))+'</b> · '+g.why)+'</div>';
+else{h+=on&&mine?'<div class="avturn me" style="--me:#2979ff;--mt:#fff">👉 Du bist dran!</div>':'<div class="avturn"><i class="avdot" style="background:'+(t=='w'?'#fff':'#111')+'"></i><span>'+(on?'Am Zug: <b>'+esc(nm(t))+'</b>':'<b>'+nm(t)+'</b> ist dran')+'</span></div>';
+const sk=mine?'<button class="chip" data-a="un-skip" style="margin-top:6px">Überspringen</button>':'';let inf='';
+if(g.ph=='draw')inf=mine?'<b>Karte ziehen</b><div class="ms">Tippe auf den Stapel.</div>':'<div class="ms">'+esc(nm(t))+' zieht eine Karte …</div>';
+else if(g.ph=='move')inf='<b>'+g.left+(g.left==1?' Zug':' Züge')+' übrig</b>'+(g.msg?'<div class="ms">'+esc(g.msg)+'</div>':'')+(mine&&g.made>0?'<button class="chip" data-a="un-end" style="margin-top:6px">Zug beenden</button>':'');
+else if(g.fx.k=='rev')inf='<b>+2: Figuren zurückholen</b> (noch '+g.fx.n+')<div class="ms">Wähle eine Figur, dann ein freies Feld in deinen ersten zwei Reihen.</div>'+(mine?'<div class="unlost">'+g.lost[t].map(p=>'<button class="unlp'+(uRev==p?' on':'')+'" data-a="un-lp" data-p="'+p+'">'+pc(p)+'</button>').join('')+'</div>'+sk:'');
+else if(g.fx.k=='rm')inf='<b>−2: Figuren entfernen</b> (noch '+g.fx.n+')<div class="ms">Tippe gegnerische Figuren an (kein König).</div>'+sk;
+else inf='<b>⇄ Tausch</b><div class="ms">Tippe erst eine eigene, dann eine gegnerische Figur (kein König). Beide wechseln die Seite.</div>'+sk;
+h+='<div class="unrow">'+(g.ph=='draw'?(mine?'<button class="uncard back" data-a="un-draw" aria-label="Karte ziehen">UNO</button>':'<div class="uncard back">UNO</div>'):'<div class="uncard '+cc(cd)+'">'+ct(cd)+'</div>')+'<div style="flex:1;min-width:0">'+inf+'</div></div>'}
+h+='<div class="bxavw'+(on&&mine&&!over?' mine':'')+'" style="--cs:'+cs+'px;--me:#2979ff;margin-top:10px"><div class="bxav" style="grid-template-columns:repeat(8,var(--cs))">'+cells+'</div></div>';
+h+='<div class="ms" style="margin-top:8px">Verloren · Weiß: '+lp(g.lost.w)+' · Schwarz: '+lp(g.lost.b)+'</div>';
+if(on&&!over)h+='<div class="bxrow" style="margin-top:8px">'+chip('Aufgeben',0,'data-a="un-res"')+'</div>';
+return h}
+function unoLobbyHtml(){const p=PT,L=isLead(),sel=usel.filter(k=>p.members.some(m=>m.k==k)).slice(0,2);let h='';
+if(UG&&UME&&UG.ph!='over')h+='<button class="go" data-a="un-go" style="margin-bottom:10px">🃏 Zur laufenden Partie</button>';
+h+=bsec('Spieler wählen (2)',p.members.map(m=>chip(esc(m.n)+(sel.includes(m.k)?' ✓':'')+(m.on?'':' (offline)'),sel.includes(m.k),L?'data-a="pt-usel" data-k="'+esc(m.k)+'"':'disabled')).join(''));
+h+='<div class="ms" style="margin-top:8px">Schach mit Uno-Karten: Vor jedem Zug wird eine Karte gezogen. Zahl = so viele Züge am Stück, +2 holt zwei gefallene Figuren zurück, −2 entfernt zwei gegnerische Figuren, ⇄ tauscht eine eigene mit einer gegnerischen Figur (nie den König).</div>';
+if(L)h+='<button class="go" data-a="pt-ustart" style="margin-top:10px"'+(sel.length==2?'':' disabled')+'>🃏 Spiel starten ('+sel.length+'/2)</button>';
+return h}
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('.bxcell[data-i]');if(c&&scr=='uno'&&mo&&UG)unCell(+c.dataset.i)});
 const THK=[[550,1500],[520,1500],[500,1600],[500,1700],[550,1900]];   // Denkzeit der Bots je Stufe in Millisekunden (Grundwert)
 // Wie gut war dein letzter Zug? Verlust gegenueber dem besten Zug in Hundertstel-Bauern (null = unbekannt)
 function moveQ(){try{const P0=H[H.length-1];if(!P0||P0.t==S.t)return null;let top=-1e9;for(const m of legal(P0)){const v=-nm(mk(P0,m),1,-1e9,1e9);if(v>top)top=v}
@@ -803,11 +909,11 @@ else if(scr=='bot'){
 h=hd('Gegen Bot','Wähle Stärke, Zeit und Aussehen')+sec('Stufe',LV.map((l,i)=>{const on=lvl==i;return'<button class="op rw2'+(on?' on':'')+'" aria-pressed="'+on+'" data-g="lv" data-v="'+i+'"><span class="ct"><span class="c1">Stufe '+(i+1)+' · '+l.n+'</span><span class="c2">Elo ca. '+l.e+' · '+((P&&(P.bots||[]).includes(i))?'✓ besiegt'+(i==4?' · +10 pro Sieg':''):'🪙 +'+BOTR[i]+' beim ersten Sieg'+(i==4?' · danach +10 pro Sieg':''))+'</span></span>'+bars(i)+(on?'<span class="bd2">'+cks(12)+'</span>':'')+'</button>'}).join(''))
 +sec('Bedenkzeit pro Spieler',T('tm',TM,ntc,'g3'))+lk('bot','Du: '+lo('w')+' · Bot: '+lo('b'))+gb('bot','Spiel starten')}
 else if(scr=='friends'){
-h=hd('Gegen Freunde','Zu zweit an einem Gerät. Jeder hat seinen eigenen Stift.')+sec('Bedenkzeit pro Spieler',T('tm',TM,ntc,'g3'))+lk('friends','Weiß: '+lo('w')+' · Schwarz: '+lo('b'))+gb('friends','Spiel starten')}
+h=hd('Gegen Freunde','Zu zweit an einem Gerät. Jeder hat seinen eigenen Stift.')+sec('Bedenkzeit pro Spieler',T('tm',TM,ntc,'g3'))+lk('friends','Weiß: '+lo('w')+' · Schwarz: '+lo('b'))+gb('friends','Spiel starten')+'<button class="chip" data-a="un-local" style="width:100%;margin-top:10px;padding:14px">🃏 Uno-Schach (lokal)</button>'}
 else if(scr=='auth'){h='<div class="mh"><div class="mi">'+G.k+'\uFE0E</div><div><div class="mt">Schach</div><div class="ms">Melde dich an oder erstelle ein Konto</div></div></div><input id="an" placeholder="Name" maxlength="16" value="'+esc(anm)+'" autocomplete="username" style="'+IS+'"><input id="ap" type="password" placeholder="Passwort" value="'+esc(apw)+'" autocomplete="current-password" style="'+IS+'"><div class="er" id="ae">'+authMsg+'</div><button class="go" data-a="login">Anmelden</button><button class="rs" data-a="register">Neues Konto erstellen</button><div class="ms" id="ps" style="margin-top:16px">'+psHint()+'</div>'}
 else if(scr=='settings'){h=settingsScreen()}
 else if(scr=='plobby'){h=PT?ptHtml():'<button class="bk" data-a="party">‹ Zurück</button><div class="ms">Du bist in keiner Party.</div>'}
-else if(scr=='ava'){h=avaScreen()}
+else if(scr=='ava'){h=avaScreen()}else if(scr=='uno'){h=unoScreen()}
 else if(scr=='fr'){if(socket&&socket.connected&&!frq){frq=1;socket.emit('friend:list')}
 h=hd('Freunde','Schicke Anfragen per Namen. Wer sie annimmt, ist dein Freund und du kannst ihn herausfordern. Freundes-Spiele geben kein Gold und kein Elo.')
 +'<div style="display:flex;gap:8px;margin-bottom:6px"><input id="fn" maxlength="16" placeholder="Name des Freundes" value="'+esc(frn)+'" style="'+IS+';margin:0;flex:1"><button class="pn mbn" data-a="fadd">Anfrage senden</button></div><div class="ms" id="frm" style="min-height:20px;margin-bottom:6px"></div>'
