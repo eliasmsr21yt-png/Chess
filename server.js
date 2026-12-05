@@ -289,7 +289,8 @@ const CH = (() => {
 // ---- Uno-Schach: gemeinsame Regeln wie im Client ----
 const UNO=(E=>{
 const W=E.W,clone=o=>JSON.parse(JSON.stringify(o)),mineP=(p,t)=>!!p&&W(p)==(t=='w'),
-deck=()=>{const d=[];[4,4,3,3,2,2,1,1,1].forEach((n,i)=>{for(let j=0;j<n;j++)d.push(i+1)});['+2','-2','sw'].forEach(c=>{for(let j=0;j<3;j++)d.push(c)});for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d},
+deck=()=>{const b=[];[5,5,4,3].forEach((n,i)=>{for(let j=0;j<n;j++)b.push(i+1)});['+2','-2'].forEach(c=>{for(let j=0;j<5;j++)b.push(c)});for(let j=0;j<3;j++)b.push('sw');
+let d;do{d=b.slice();for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}}while(!d.slice(-6).some(c=>c=='+2'||c=='-2'));return d},
 okRev=(p,sq,t)=>t=='w'?(p.toLowerCase()=='p'?sq>=48&&sq<56:sq>=48):(p.toLowerCase()=='p'?sq>=8&&sq<16:sq<16),
 hitK=(b,t)=>E.atk(b,E.kp(b,t=='w'),t!='w'),
 inChk=S=>hitK(S.b,S.t),
@@ -305,7 +306,8 @@ if(G.ph=='over')return e('Das Spiel ist vorbei.');
 if(k=='resign'){G.ph='over';G.win=sd=='w'?'b':'w';G.why='Aufgabe';return{G}}
 if(sd!=me)return e('Du bist nicht dran.');
 G.lm2=null;
-const nk=t=>S.b.filter(p=>mineP(p,t)&&p.toLowerCase()!='k').length,toMove=()=>{G.ph='move';G.left=1;G.fx=null},bad=b=>!inChk(S)&&hitK(b,me);
+const nk=t=>S.b.filter(p=>mineP(p,t)&&p.toLowerCase()!='k').length,toMove=()=>{G.ph='move';G.left=1;G.fx=null},bad=b=>!inChk(S)&&hitK(b,me),
+done=()=>{if(hitK(G.S.b,op)){G.S={...G.S,t:op,ep:-1};G.ph='draw';G.card=null;G.left=0;G.made=0;G.fx=null;G.msg='Schach! '+(op=='w'?'Weiß':'Schwarz')+' ist sofort dran.'}return{G:fin(G)}};
 if(k=='draw'){if(G.ph!='draw')return e('Du hast schon eine Karte gezogen.');if(!G.deck.length)G.deck=deck();const c=G.deck.pop();G.card=c;G.made=0;G.msg='';
  if(typeof c=='number'){G.ph='move';G.left=c}
  else{const n=c=='+2'?Math.min(2,G.lost[me].length):c=='-2'?Math.min(2,nk(op)):(nk(me)&&nk(op)?1:0);
@@ -313,24 +315,25 @@ if(k=='draw'){if(G.ph!='draw')return e('Du hast schon eine Karte gezogen.');if(!
  return{G:fin(G)}}
 if(k=='rev'){if(G.ph!='fx'||G.fx.k!='rev')return e('Gerade keine +2-Wirkung.');const i=G.lost[me].indexOf(a.p);
  if(i<0||!Number.isInteger(a.to)||a.to<0||a.to>63||S.b[a.to]||!okRev(a.p,a.to,me))return e('Dort kann die Figur nicht zurückkehren.');
- G.lost[me].splice(i,1);S.b[a.to]=a.p;G.lm=a.to;if(--G.fx.n<=0||!G.lost[me].length)toMove();fixCs(S);return{G:fin(G)}}
+ G.lost[me].splice(i,1);S.b[a.to]=a.p;G.lm=a.to;if(--G.fx.n<=0||!G.lost[me].length)toMove();fixCs(S);return done()}
 if(k=='rm'){if(G.ph!='fx'||G.fx.k!='rm')return e('Gerade keine −2-Wirkung.');const p=S.b[a.sq];
  if(!p||!mineP(p,op)||p.toLowerCase()=='k')return e('Wähle eine gegnerische Figur (nicht den König).');
  const b2=S.b.slice();b2[a.sq]='';if(bad(b2))return e('Das würde deinen König in Schach setzen.');
- G.lost[op].push(p);S.b=b2;G.lm=a.sq;if(--G.fx.n<=0||!nk(op))toMove();fixCs(S);return{G:fin(G)}}
+ G.lost[op].push(p);S.b=b2;G.lm=a.sq;if(--G.fx.n<=0||!nk(op))toMove();fixCs(S);return done()}
 if(k=='sw'){if(G.ph!='fx'||G.fx.k!='sw')return e('Gerade kein Tausch.');const p=S.b[a.a],q=S.b[a.b];
  if(!p||!q||!mineP(p,me)||!mineP(q,op)||p.toLowerCase()=='k'||q.toLowerCase()=='k')return e('Wähle eine eigene und eine gegnerische Figur (keine Könige).');
  const b2=S.b.slice();b2[a.a]=q;b2[a.b]=p;b2.forEach((x,i)=>{if(x=='P'&&i<8)b2[i]='Q';if(x=='p'&&i>=56)b2[i]='q'});
  if(bad(b2))return e('Das würde deinen König in Schach setzen.');
- S.b=b2;G.lm=a.b;G.lm2=a.a;toMove();fixCs(S);return{G:fin(G)}}
+ S.b=b2;G.lm=a.b;G.lm2=a.a;toMove();fixCs(S);return done()}
 if(k=='skip'){if(G.ph!='fx')return e('Nichts zu überspringen.');toMove();return{G:fin(G)}}
 if(k=='mv'){if(G.ph!='move'||G.left<1)return e('Du musst erst eine Karte ziehen.');
  const ms=E.legal(S).filter(m=>m.f==a.f&&m.t==a.t),m=ms.find(x=>x.pr=='q')||ms[0];if(!m)return e('Dieser Zug ist nicht erlaubt.');
  const cp=S.b[m.t]||(m.ep?S.b[m.t+(W(S.b[m.f])?8:-8)]:''),n=E.mk(S,m);G.lm=m.t;
  if(cp&&cp.toLowerCase()=='k'){G.S=n;G.ph='over';G.win=me;G.why='König geschlagen';return{G}}
  if(cp)G.lost[W(cp)?'w':'b'].push(cp);G.made++;G.left--;
- if(G.left>0&&E.legal({...n,t:me,ep:-1}).length)G.S={...n,t:me,ep:-1};
- else{G.S=n;G.ph='draw';G.card=null;G.left=0;G.made=0}
+ const gc=hitK(n.b,op);                                   // Schach gegeben? Dann ist der Gegner sofort dran
+ if(!gc&&G.left>0&&E.legal({...n,t:me,ep:-1}).length)G.S={...n,t:me,ep:-1};
+ else{G.S=n;G.ph='draw';G.card=null;G.left=0;G.made=0;if(gc)G.msg='Schach! '+(op=='w'?'Weiß':'Schwarz')+' ist sofort dran.'}
  return{G:fin(G)}}
 if(k=='end'){if(G.ph!='move'||G.made<1)return e('Mache erst mindestens einen Zug.');G.S={...S,t:op,ep:-1};G.ph='draw';G.card=null;G.left=0;G.made=0;return{G:fin(G)}}
 return e('Unbekannte Aktion.')};
@@ -340,9 +343,9 @@ const unoSide = (g, k) => (g.w === k ? 'w' : 'b');
 function unoPush(g) {
   [g.w, g.b].forEach(k => toUser(k, 'uno:state', { id: g.id, G: UNO.pub(g.G), w: { n: nameOf(g.w), a: avOf(g.w) }, b: { n: nameOf(g.b), a: avOf(g.b) }, side: unoSide(g, k) }));
 }
-function unoStart(ka, kb) {
+function unoStart(ka, kb, fixed) {
   if (unoOf[ka] || unoOf[kb]) return null;
-  const w = Math.random() < 0.5 ? ka : kb, b = w === ka ? kb : ka, g = { id: gid8(), w, b, G: UNO.init() };
+  const w = fixed || Math.random() < 0.5 ? ka : kb, b = w === ka ? kb : ka, g = { id: gid8(), w, b, G: UNO.init() };
   unos.set(g.id, g); unoOf[w] = unoOf[b] = g.id; unoPush(g); return g;
 }
 
@@ -794,6 +797,13 @@ function partyEvents(s) {
     if (r.err) return s.emit('uno:err', { why: r.err });
     g.G = r.G; unoPush(g);
     if (g.G.ph === 'over') { delete unoOf[g.w]; delete unoOf[g.b]; setTimeout(() => unos.delete(g.id), 600000); }
+  });
+  s.on('uno:rematch', d => {                       // Revanche: beide müssen zustimmen, Farben werden getauscht
+    const k = K(), g = k && d && unos.get(String(d.id)); if (!g || g.G.ph !== 'over' || (k !== g.w && k !== g.b)) return;
+    g.rm = g.rm || {}; g.rm[k] = true;
+    const o = k === g.w ? g.b : g.w;
+    if (g.rm[o]) { unos.delete(g.id); unoStart(g.b, g.w, true); }
+    else toUser(o, 'uno:rematch', { n: nameOf(k) });
   });
   s.on('uno:resume', () => { const k = K(), g = k && unos.get(unoOf[k]); if (g) unoPush(g); });
   s.on('uno:pstart', d => {                        // Party-Leiter startet Uno-Schach mit zwei Mitspielern
