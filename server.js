@@ -149,6 +149,8 @@ function leave(s) {
     if (!r.res[oid]) r.res[oid] = COMP[r.res[s.id]];
     settle(r);
   }
+  if (!r.over) { r.over = true; r.sres = { win: null, reason: 'Ein Spieler hat die Partie verlassen' }; }
+  specPushRoom(r);
   clearTimeout(r.t);
   rooms.delete(code);
   for (const id of [r.w, r.b]) {
@@ -161,7 +163,7 @@ function start(r) {
   const a = sock(r.w), b = sock(r.b);
   if (!a || !b) return;
   const ms = (r.tc || 5) * 60000;
-  r.ck = { w: ms, b: ms }; r.turn = 'w'; r.last = 0; r.over = false;   // die Uhr startet nach dem ersten Zug von Weiß
+  r.ck = { w: ms, b: ms }; r.turn = 'w'; r.last = 0; r.over = false; r.S = CH.init(); r.lm = null; r.sres = null;   // die Uhr startet nach dem ersten Zug von Weiß
   a.emit('game:start', { code: r.code, side: 'w', kind: r.kind, tc: r.tc || 5, look: r.looks && r.looks.b || null, opp: { e: b.data.elo, n: nm(b), a: av(b), adm: admS(b) } });
   b.emit('game:start', { code: r.code, side: 'b', kind: r.kind, tc: r.tc || 5, look: r.looks && r.looks.w || null, opp: { e: a.data.elo, n: nm(a), a: av(a), adm: admS(a) } });
 }
@@ -199,6 +201,7 @@ function flag(r, side) {
   if (r.over || Object.keys(r.res || {}).length) return;
   r.over = true; clearTimeout(r.t);
   io.to(r.code).emit('game:timeout', { loser: side });
+  r.sres = { win: side === 'w' ? 'b' : 'w', reason: 'Zeit abgelaufen' }; specPushRoom(r);
 }
 const clocks = r => {                       // verbleibende Zeit jetzt, die laufende Uhr eingerechnet
   const c = { w: r.ck.w, b: r.ck.b };
@@ -322,7 +325,9 @@ if(k=='rm'){if(G.ph!='fx'||G.fx.k!='rm')return e('Gerade keine −2-Wirkung.');c
  G.lost[op].push(p);S.b=b2;G.lm=a.sq;if(--G.fx.n<=0||!nk(op))toMove();fixCs(S);return done()}
 if(k=='sw'){if(G.ph!='fx'||G.fx.k!='sw')return e('Gerade kein Tausch.');const p=S.b[a.a],q=S.b[a.b];
  if(!p||!q||!mineP(p,me)||!mineP(q,op)||p.toLowerCase()=='k'||q.toLowerCase()=='k')return e('Wähle eine eigene und eine gegnerische Figur (keine Könige).');
- const b2=S.b.slice();b2[a.a]=q;b2[a.b]=p;b2.forEach((x,i)=>{if(x=='P'&&i<8)b2[i]='Q';if(x=='p'&&i>=56)b2[i]='q'});
+ if(p.toLowerCase()==q.toLowerCase())return e('Gleiche Figuren zu tauschen bringt nichts. Wähle eine andere.');
+ const tint=(x,c)=>c=='w'?x.toUpperCase():x.toLowerCase(),b2=S.b.slice();b2[a.a]=tint(q,me);b2[a.b]=tint(p,op);   // Platz UND Team: jede Figur geht aufs Feld der anderen und gehört danach dem anderen
+ b2.forEach((x,i)=>{if(x=='P'&&i<8)b2[i]='Q';if(x=='p'&&i>=56)b2[i]='q'});
  if(bad(b2))return e('Das würde deinen König in Schach setzen.');
  S.b=b2;G.lm=a.b;G.lm2=a.a;toMove();fixCs(S);return done()}
 if(k=='skip'){if(G.ph!='fx')return e('Nichts zu überspringen.');toMove();return{G:fin(G)}}
@@ -340,8 +345,12 @@ return e('Unbekannte Aktion.')};
 return{init,act,ok:okRev,chk:inChk,legal:S=>E.legal(S),pub:G=>{const g=clone(G);g.dn=g.deck.length;delete g.deck;return g}}})(CH);
 const unos = new Map(), unoOf = {};
 const unoSide = (g, k) => (g.w === k ? 'w' : 'b');
+function unoView(g, side) {
+  return { id: g.id, G: UNO.pub(g.G), w: { n: nameOf(g.w), a: avOf(g.w) }, b: { n: nameOf(g.b), a: avOf(g.b) }, side };
+}
 function unoPush(g) {
-  [g.w, g.b].forEach(k => toUser(k, 'uno:state', { id: g.id, G: UNO.pub(g.G), w: { n: nameOf(g.w), a: avOf(g.w) }, b: { n: nameOf(g.b), a: avOf(g.b) }, side: unoSide(g, k) }));
+  [g.w, g.b].forEach(k => toUser(k, 'uno:state', unoView(g, unoSide(g, k))));
+  io.to('u:' + g.id).emit('uno:state', unoView(g, 's'));         // Zuschauer
 }
 function unoStart(ka, kb, fixed) {
   if (unoOf[ka] || unoOf[kb]) return null;
@@ -565,9 +574,22 @@ function startDuel(p, w, b, tcMin, tag) {
 }
 function specState(g) {
   const lm = g.mv[g.mv.length - 1];
-  return { gid: g.id, kind: g.kind, b: g.S.b, t: g.S.t, last: lm ? { f: lm.f, t: lm.t } : null, ck: clocks(g), names: gNames(g), nx: nextInfo(g), over: g.over, res: g.res, n: g.mv.length, tc: g.tc };
+  return { gid: g.id, kind: g.kind, b: g.S.b, t: g.S.t, last: lm ? { f: lm.f, t: lm.t } : null, ck: clocks(g), names: gNames(g), nx: nextInfo(g), over: g.over, res: g.res, n: g.mv.length, tc: g.tc, looks: g.looks || {} };
 }
 const specPush = g => io.to('s:' + g.id).emit('spec:state', specState(g));
+// Zuschauen bei Online-/Freunde-Partien: der Server führt die Stellung mit (die Räume leiten sonst nur Züge weiter)
+function specStateRoom(r) {
+  const nm2 = id => ((r.u && r.u[id]) || {}).name;
+  return { gid: r.code, kind: 'room', b: r.S.b, t: r.S.t, last: r.lm || null, ck: r.ck ? clocks(r) : { w: 0, b: 0 }, names: { w: nm2(r.w) || 'Weiß', b: nm2(r.b) || 'Schwarz' }, nx: null, over: !!r.over, res: r.sres || null, n: r.moves || 0, tc: r.tc, looks: r.looks || {} };
+}
+function specPushRoom(r) { if (r && r.S) io.to('s:' + r.code).emit('spec:state', specStateRoom(r)); }
+function specTrack(r, from, to, pr) {
+  if (!r.S) return;
+  const m = CH.legal(r.S).find(x => x.f === from && x.t === to && (x.pr || '') === (pr || ''));
+  if (!m) { r.S = null; return; }                       // unerwarteter Zug: Stellung nicht mehr sicher, Zuschauen für diese Partie endet
+  r.S = CH.mk(r.S, m); r.lm = { f: from, t: to };
+  specPushRoom(r);
+}
 function armClock(g) { clearTimeout(g.t); if (g.over || !g.last) return; g.t = setTimeout(() => finishGame(g, g.turn === 'w' ? 'b' : 'w', 'Zeit abgelaufen'), Math.max(0, g.ck[g.turn]) + 150); }
 function finishGame(g, win, reason) {
   if (g.over) return;
@@ -970,6 +992,42 @@ function partyEvents(s) {
     if (sideOf(g, k) && !g.over) return err('Du spielst in dieser Partie mit.');
     s.join('s:' + g.id); s.emit('spec:state', specState(g));
   });
+  // ---- Allgemeines Zuschauen: offene Spiele auflisten, per Liste oder Spielername beitreten ----
+  s.on('watch:list', () => {
+    if (!K()) return err('Bitte zuerst anmelden.');
+    const out = [];
+    for (const r of rooms.values()) if (r.S && !r.over && r.ck) out.push({ gid: r.code, t: 'room', w: ((r.u[r.w] || {}).name) || 'Weiß', b: ((r.u[r.b] || {}).name) || 'Schwarz', n: r.moves || 0, k: r.kind, tc: r.tc });
+    for (const g of games.values()) if (!g.over) { const n = gNames(g); out.push({ gid: g.id, t: 'party', w: n.w, b: n.b, n: g.mv.length, k: g.kind, tc: g.tc }); }
+    for (const g of unos.values()) if (g.G.ph !== 'over') out.push({ gid: g.id, t: 'uno', w: nameOf(g.w), b: nameOf(g.b), n: 0, k: 'uno' });
+    s.emit('watch:list', { list: out.slice(0, 40) });
+  });
+  const watchGo = (t, id, k) => {                      // gibt '' bei Erfolg oder eine Fehlermeldung zurück
+    if (t === 'uno') {
+      const g = unos.get(id); if (!g || g.G.ph === 'over') return 'Diese Partie gibt es nicht mehr.';
+      if (k === g.w || k === g.b) return 'Du spielst in dieser Partie mit.';
+      s.join('u:' + g.id); s.emit('uno:state', unoView(g, 's')); return '';
+    }
+    if (t === 'room') {
+      const r = rooms.get(id); if (!r || !r.S || r.over) return 'Diese Partie gibt es nicht mehr.';
+      if (s.id === r.w || s.id === r.b) return 'Du spielst in dieser Partie mit.';
+      s.join('s:' + r.code); s.emit('spec:state', specStateRoom(r)); return '';
+    }
+    const g = games.get(id); if (!g || g.over) return 'Diese Partie gibt es nicht mehr.';
+    if (sideOf(g, k)) return 'Du spielst in dieser Partie mit.';
+    s.join('s:' + g.id); s.emit('spec:state', specState(g)); return '';
+  };
+  s.on('watch:join', d => { const k = K(); if (!k) return err('Bitte zuerst anmelden.'); const m = watchGo(d && d.t, String((d && d.gid) || ''), k); if (m) err(m); });
+  s.on('watch:name', d => {
+    const k = K(); if (!k) return err('Bitte zuerst anmelden.');
+    const n = String((d && d.name) || '').trim().toLowerCase(); if (!n) return err('Gib einen Spielernamen ein.');
+    let hit = null;
+    for (const r of rooms.values()) if (r.S && !r.over && r.ck && [r.w, r.b].some(i => r.u[i] && r.u[i].name.toLowerCase() === n)) hit = ['room', r.code];
+    if (!hit) for (const g of games.values()) if (!g.over) { const nn = gNames(g); if ([nn.w, nn.b].some(x => String(x).toLowerCase() === n)) hit = ['party', g.id]; }
+    if (!hit) for (const g of unos.values()) if (g.G.ph !== 'over' && (g.w === n || g.b === n)) hit = ['uno', g.id];
+    if (!hit) return err('Für diesen Namen läuft gerade keine Partie.');
+    const m = watchGo(hit[0], hit[1], k); if (m) err(m);
+  });
+  s.on('uno:unwatch', d => { s.leave('u:' + String((d && d.id) || '')); });
   s.on('spec:leave', d => { s.leave('s:' + String((d && d.gid) || '')); });
 }
 // Spieler meldet sich an (auch nach Neuladen der Seite oder Verbindungsabbruch): Party und laufendes Spiel wiederherstellen
@@ -1169,9 +1227,10 @@ io.on('connection', s => {
     }
     r.moves = (r.moves || 0) + 1;
     s.to(r.code).emit('game:move', { from: d.from, to: d.to, promotion, by: s.id, ck });
+    specTrack(r, d.from, d.to, promotion);
     if (ck) s.emit('game:clock', { ck });                           // auch der ziehende Spieler bekommt die genaue Zeit
   });
-  s.on('game:resign', () => { const pg = s.data.gid && games.get(s.data.gid); if (pg) return gameResign(pg, s); const r = room(); if (r) { r.over = true; clearTimeout(r.t); s.to(r.code).emit('game:resign'); } });
+  s.on('game:resign', () => { const pg = s.data.gid && games.get(s.data.gid); if (pg) return gameResign(pg, s); const r = room(); if (r) { r.over = true; clearTimeout(r.t); s.to(r.code).emit('game:resign'); r.sres = { win: s.id === r.w ? 'b' : 'w', reason: 'Aufgabe' }; specPushRoom(r); } });
   s.on('ping:t', cb => { if (typeof cb !== 'function') return; const pg = s.data.gid && games.get(s.data.gid); if (pg) return cb({ t: Date.now(), ck: clocks(pg), nx: nextInfo(pg) }); const r = room(); cb({ t: Date.now(), ck: r && r.ck ? clocks(r) : null }); });   // Laufzeit messen und Uhren abgleichen
   s.on('game:look', d => {
     const u = U(); if (!u || !d) return;
@@ -1193,7 +1252,7 @@ io.on('connection', s => {
     s.to(r.code).emit('game:look', look);
     if (r.looks[other]) s.emit('game:look', r.looks[other]);
   });
-  s.on('game:over', d => { if (s.data.gid) return; const r = room(); if (r) { r.over = true; clearTimeout(r.t); claim(r, s, d && d.res); } });
+  s.on('game:over', d => { if (s.data.gid) return; const r = room(); if (r) { r.over = true; clearTimeout(r.t); if (!r.sres) { const sd = s.id === r.w ? 'w' : 'b', rs = d && d.res; r.sres = { win: rs === 'win' ? sd : rs === 'loss' ? (sd === 'w' ? 'b' : 'w') : null, reason: 'Partie beendet' }; } specPushRoom(r); claim(r, s, d && d.res); } });
 
   // ---- Freunde und Herausforderungen ----
   const sendList = () => {
