@@ -501,6 +501,7 @@ const partyOf = {};          // Spieler (klein) -> Party-Code
 const inGame = {};           // Spieler (klein) -> Spiel-ID
 const MODES = ['normal', 'tournament', 'ava', 'team', 'uno'];
 const TEAM_COLORS = ['#ffffff', '#1a1a1a', '#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#d81b60'];
+const colDist = (a, b) => { const p = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16)), q = [1, 3, 5].map(i => parseInt(b.substr(i, 2), 16)), m = (p[0] + q[0]) / 2; return Math.sqrt((2 + m / 256) * (p[0] - q[0]) ** 2 + 4 * (p[1] - q[1]) ** 2 + (2 + (255 - m) / 256) * (p[2] - q[2]) ** 2); };
 const ABSENT_MS = 90000;
 const TCP = v => Math.max(1, Math.min(180, Math.round(+v) || 5));          // Bedenkzeit in Minuten, 1 bis 180
 const gid8 = () => crypto.randomBytes(4).toString('hex');
@@ -939,12 +940,14 @@ function partyEvents(s) {
   });
   s.on('team:color', d => {
     const p = lead(); if (!p || p.mode !== 'team' || !d || p.team.gid) return;
-    const t = p.team.teams.find(x => x.id === d.id); if (t && TEAM_COLORS.includes(d.color)) { t.color = d.color; gpush(p); }
+    const t = p.team.teams.find(x => x.id === d.id), o = p.team.teams.find(x => x.id !== d.id);
+    if (t && TEAM_COLORS.includes(d.color)) { if (o && colDist(d.color, o.color) < 140) return err('Die Teams brauchen deutlich verschiedene Farben.'); t.color = d.color; gpush(p); }
   });
   s.on('team:start', () => {
     const p = lead(); if (!p || p.mode !== 'team') return;
     const cur = p.team.gid && games.get(p.team.gid); if (cur && !cur.over) return err('Das Spiel läuft schon.');
     const [a, b] = p.team.teams; if (!a.members.length || !b.members.length) return err('In jedem Team muss mindestens ein Spieler sein.');
+    if (colDist(a.color, b.color) < 140) { a.color = '#ffffff'; b.color = '#1a1a1a'; }
     const all = [...a.members, ...b.members], bad = all.find(k => inGame[k]); if (bad) return err(nameOf(bad) + ' spielt gerade.');
     const off = all.find(k => !online(k)); if (off) return err(nameOf(off) + ' ist nicht online.');
     teamStart(p);
