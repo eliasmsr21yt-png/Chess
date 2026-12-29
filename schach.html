@@ -601,7 +601,7 @@ if(mineNow!=mineBefore)avSel=-1;
 const lk=d.last?[d.last.f,d.last.t,d.turn,d.move].join('-'):'';
 if(prev&&prev.id==d.id&&lk&&lk!=avLk&&mo&&scr=='ava'){avFxQ={f:d.last.f,t:d.last.t,cap:prev.b[d.last.t]||'',dead:d.players.map((p,i)=>!p.alive&&prev.players[i]&&prev.players[i].alive?i:-1).filter(i=>i>=0)};SND.ffa(!!avFxQ.cap,avFxQ.dead.length)}
 avLk=lk;
-if(d.over&&(!prev||!prev.over)&&mo&&scr=='ava')SND.end(me>=0&&d.winner>=0&&d.players[d.winner].k==meK()?'win':me>=0?'loss':'win');
+if(d.over&&(!prev||!prev.over)&&mo&&scr=='ava'){gflash(d.winner>=0?'🏆 '+esc(d.players[d.winner].n)+' gewinnt!':'🤝 Unentschieden!');SND.end(me>=0&&d.winner>=0&&d.players[d.winner].k==meK()?'win':me>=0?'loss':'win')}
 if(d.over||me<0||!d.players[me].alive)avPre=[];else if(!mineNow)avPrune(d);
 if(mineNow&&!mineBefore&&avPre.length){clearTimeout(avPreT);avPreT=setTimeout(avRunPre,380)}
 if(mo&&scr=='ava')avRender();else if(mo&&scr=='plobby')menu()});
@@ -801,6 +801,7 @@ pc=p=>'<span class="'+(W(p)?'uw':'ub')+'">'+G[p.toLowerCase()]+'\uFE0E</span>',l
 let cells='';for(let vi=0;vi<64;vi++){const i=x.fb?63-vi:vi,p=S.b[i];cells+='<div class="'+unCls(i,x)+'" data-i="'+i+'">'+(p?pc(p):'')+'</div>'}
 const cd=g.card,cc=c=>typeof c=='number'?'uc'+(c%4):c=='+2'?'ucp':c=='-2'?'ucm':'ucs',ct=c=>typeof c=='number'?c:c=='+2'?'+2':c=='-2'?'−2':'⇄',ms=g.msg?'<div class="ms">'+esc(g.msg)+'</div>':'';
 let h='<button class="bk" data-a="un-menu">☰ Menü</button><div class="mt">Uno-Schach</div><div class="ms" style="margin-bottom:6px">'+(UME=='s'?'👁 Du schaust zu':on?'Du bist <b>'+(UME=='w'?'Weiß':'Schwarz')+'</b> und stehst unten':'Lokal zu zweit')+' · '+(g.dn!=null?g.dn:g.deck.length)+' Karten im Stapel</div>';
+if(!over)window.unF=0;else if(!window.unF){window.unF=1;gflash(g.win=='d'?'🤝 Unentschieden!':'🏆 '+esc(nm(g.win))+' gewinnt!')}
 if(over)h+='<div class="bxwin">'+(g.win=='d'?'Unentschieden ('+g.why+')':'🏆 Sieger: <b>'+esc(nm(g.win))+'</b> · '+g.why)+'</div><div class="unact">'+(UME=='s'?'':chip(on?(unRem=='sent'?'⏳ Warte auf Gegner …':unRem=='got'?'🔁 Revanche annehmen':'🔁 Revanche'):'🔁 Nochmal spielen',0,'data-a="un-rem"'+(unRem=='sent'?' disabled':'')))+(inPt&&PT&&UME!='s'?chip('🎉 Zur Party',0,'data-a="un-party"'):'')+chip('🏠 Hauptmenü',0,'data-a="un-home"')+'</div>';
 else{h+=on&&mine?'<div class="avturn me" style="--me:#2979ff;--mt:#fff;min-height:58px;box-sizing:border-box">👉 Du bist dran!'+(chk?' ⚠ Schach!':'')+'</div>':'<div class="avturn" style="min-height:58px;box-sizing:border-box"><i class="avdot" style="background:'+(t=='w'?'#fff':'#111')+'"></i><span>'+(on?'Am Zug: <b>'+esc(nm(t))+'</b>':'<b>'+nm(t)+'</b> ist dran')+(chk?' · ⚠ Schach!':'')+'</span></div>';
 const sk=mine?'<button class="chip" data-a="un-skip" style="margin-top:6px">Überspringen</button>':'';let inf='';
@@ -1346,5 +1347,7 @@ addEventListener('pointerdown',()=>document.documentElement.classList.remove('kb
 if(AU&&typeof io!='undefined')ensureSocket();
 </script>
 <script>{const g=new URLSearchParams(location.search).get('go');let n=0;if(g){if(g!='home')document.addEventListener('click',e=>{if(e.target.closest('[data-a="home"]')){e.stopPropagation();parent.postMessage('ge:back',location.origin)}},true);const f=()=>{const b=document.querySelector('[data-a="'+g+'"]');if(b||++n>60){if(b)b.click();document.documentElement.classList.remove('dl')}else setTimeout(f,50)};f()}}</script>
+<style>.gflash{position:fixed;inset:0;z-index:999;display:grid;place-items:center;pointer-events:none;animation:gfo 2.2s forwards}.gflash div{padding:24px 36px;max-width:90vw;border-radius:28px;text-align:center;font-size:30px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#2f6fd6);box-shadow:0 18px 50px #0009}@keyframes gfo{80%{opacity:1}to{opacity:0}}</style>
+<script>function gflash(t){const d=document.createElement('div');d.className='gflash';d.innerHTML='<div>'+t+'</div>';document.body.append(d);setTimeout(()=>d.remove(),2200)}</script>
 </body>
 </html>
