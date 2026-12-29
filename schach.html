@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>if(/[?&]go=(?!home)/.test(location.search))document.documentElement.classList.add('dl')</script><style>.dl body{opacity:0}button{transition:transform .12s}button:active{transform:scale(.95)}#bd>*{transition:filter .15s,background-color .25s}@media(hover:hover){html body button:enabled:hover{outline:3px solid #3f7bf0!important;outline-offset:2px}#bd>*:hover{filter:brightness(1.2)}}html:not(.kb) :focus{outline:0!important}*{-webkit-tap-highlight-color:transparent}:root[data-theme="light"]{color-scheme:light!important}@media(pointer:coarse){button:focus{outline:0!important}}</style><script>{let d=false;try{d=!!JSON.parse(localStorage.hub).dark}catch(e){}document.documentElement.dataset.theme=d?'dark':'light'}</script>
+<script>if(/[?&]go=(?!home)/.test(location.search))document.documentElement.classList.add('dl')</script><style>.dl body{opacity:0}button{transition:transform .12s}button:active{transform:scale(.95)}#bd>*{transition:filter .15s,background-color .25s}@media(hover:hover){html body button:enabled:hover{outline:3px solid #3f7bf0!important;outline-offset:2px}#bd>*:hover{filter:brightness(1.2)}}html:not(.kb) :focus{outline:0!important}*{-webkit-tap-highlight-color:transparent}:root[data-theme="light"]{color-scheme:light!important}@media(pointer:coarse){button:focus{outline:0!important}}.hb{display:flex;align-items:center;gap:16px;margin:10px 0 22px;padding:20px;border-radius:24px;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c),#000 45%));box-shadow:0 10px 24px #0004}.hb i{font-style:normal;font-size:44px}.hb .ms{color:#fffd}.hb~.sec{padding:16px;border-radius:20px;border:1px solid #8884;box-shadow:0 6px 18px #0002}</style><script>{let d=false;try{d=!!JSON.parse(localStorage.hub).dark}catch(e){}document.documentElement.dataset.theme=d?'dark':'light'}</script>
 <title>GameEngine</title>
 <meta name="theme-color" content="#2979ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1056,7 +1056,7 @@ const bars=i=>'<span class="br">'+[0,1,2,3,4].map(k=>'<i style="height:'+(8+k*4)
 function menu(){
 const T=(n,o,c,cl)=>'<div class="'+cl+'">'+o.map(([v,l])=>{const on=c==v;return'<button class="op'+(on?' on':'')+'" aria-pressed="'+on+'" data-g="'+n+'" data-v="'+v+'">'+l+(on?'<span class="bd2">'+cks(12)+'</span>':'')+'</button>'}).join('')+'</div>',
 sec=(t,b)=>'<div class="sec"><div class="lb">'+t+'</div>'+b+'</div>',
-hd=(t,s,a)=>'<button class="bk" data-a="'+(a||'home')+'">‹ Zurück</button><div class="mt">'+t+'</div><div class="ms" style="margin-bottom:22px">'+(s||'')+'</div>',
+hd=(t,s,a)=>{const I={watch:['👁','#26a69a'],shop:['🛒','#ff6d00'],lb:['🏆','#f5a300'],fr:['👥','#0091ea'],settings:['⚙️','#607d8b']}[scr],x='<div class="mt">'+t+'</div><div class="ms">'+(s||'')+'</div>';return'<button class="bk" data-a="'+(a||'home')+'">‹ Zurück</button>'+(I?'<div class="hb" style="--c:'+I[1]+'"><i>'+I[0]+'</i><div>'+x+'</div></div>':'<div style="margin-bottom:22px">'+x+'</div>')},
 gb=(m,t)=>'<button class="go" data-a="go" data-m="'+m+'">'+t+'</button>',
 lo=s=>TH[th[s]].n+', '+cn(col[s]),
 lk=(r,t)=>'<button class="cd" data-a="looks" data-r="'+r+'" style="margin-bottom:24px">'+mini()+'<span class="ct"><span class="c1">Aussehen</span><span class="c2">'+t+'</span></span><span class="cv">›</span></button>',
