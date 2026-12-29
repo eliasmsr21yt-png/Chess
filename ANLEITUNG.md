@@ -82,3 +82,6 @@ Das reservierte Konto **Admin** wird vom Server angelegt. Es hat den Admin-Titel
 - Zugucken (Fix): Das Namensfeld verlor sofort den Fokus, weil sich der Bildschirm nach jeder Antwort der Spielliste neu aufbaute (Endlosschleife). Jetzt wird nur noch die Liste aktualisiert, der getippte Name bleibt erhalten, und die Eingabetaste startet das Zuschauen.
 
 - Farben (Update 9): Zwei Seiten sehen nie mehr gleich aus: Online, gegen Bots, lokal und beim Zuschauen wird eine zu ähnliche Figurenfarbe automatisch durch eine gut unterscheidbare ersetzt (die eigene Wahl bleibt erhalten). Im Team-Modus brauchen die Teams verschiedene Farben (Palette sperrt ähnliche Farben, der Server prüft es auch). „Online: Gegnerfarben“ gilt jetzt für Brett, Figurenfarbe und Effekte des Gegners; aus = Standardfarben. Premove: Du kannst auch auf eigene Figuren ziehen (Wiederschlagen) und Bauern schräg auf leere Felder; ist der Zug dann nicht möglich, wird der Premove abgebrochen. Gilt auch bei Alle gegen Alle. Wichtig: server.js neu hochladen.
+
+## Automatische Updates
+Neue Dateien auf GitHub hochladen, Render stellt sie (bei eingeschaltetem Auto-Deploy) selbst online. Offene Apps prüfen jede Minute und beim Zurückkehren auf eine neue Version und laden im Startmenü neu.

@@ -11,17 +11,20 @@ const FILES = {
   'icon-512.png': 'image/png'
 };
 
+const BUILD = require('crypto').createHash('sha1').update(['index.html', 'schach.html', 'server.js', 'sw.js', 'config.js'].map(f => { try { return fs.readFileSync(path.join(__dirname, f)); } catch (e) { return ''; } }).join('')).digest('hex').slice(0, 12);
+
 const web = http.createServer((req, res) => {
   let p = '';
   try { p = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html'; } catch (e) {}
   if (p === 'health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('ok · Version ' + VERSION + ' · Speicher: ' + storageText() + ' · Konten: ' + Object.keys(users).length); }
   if (p === 'setup') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(setupPage()); }
+  if (p === 'version') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end(BUILD); }
   if (p === 'schach.html') FILES[p] = FILES['index.html'];
   if (!FILES[p]) { res.writeHead(404); return res.end('Nicht gefunden'); }
   fs.readFile(path.join(__dirname, p), (err, data) => {
     if (err) { res.writeHead(404); return res.end('Nicht gefunden'); }
     res.writeHead(200, { 'Content-Type': FILES[p], 'Cache-Control': 'no-cache' });
-    res.end(data);
+    res.end(p === 'index.html' ? data.toString().replace('__VERSION__', BUILD) : data);
   });
 });
 
@@ -1064,8 +1067,9 @@ io.on('connection', s => {
   s.on('hub:sync', d => {   // Profil: Icon, Spiele, Spielzeit
     const u = s.data.user; if (!u || !d) return;
     const h = u.hub = u.hub || { own: [], time: {} };
+    if (!h.f1) { h.own = h.own.filter(k => k !== 'ttt' && k !== 'flags'); h.f1 = 1; }
     h.icon = int(d.icon, 0, 11, 0);
-    for (const k of ['chess', 'ttt', 'c4', 'g5', 'flags']) {
+    for (const k of ['chess', 'ttt', 'c4', 'g5', 'flags', 'pong', 'snake', 'g2048', 'memo', 'brk', 'lines', 'mole']) {
       if (Array.isArray(d.own) && d.own.includes(k) && !h.own.includes(k)) h.own.push(k);
       const t = int((d.time || {})[k], 0, 1e8, 0); if (t > (h.time[k] || 0)) h.time[k] = t;
     }
@@ -1103,8 +1107,11 @@ io.on('connection', s => {
     ok(u);
   });
   s.on('auth:token', d => {
-    const u = users[String((d && d.name) || '').toLowerCase()];
-    if (!u || u.tok !== (d && d.token)) return s.emit('auth:fail', { silent: true });
+    const t = String((d && d.token) || '');
+    let u = users[String((d && d.name) || '').toLowerCase()];
+    // Name wurde auf einem anderen Gerät geändert: Konto über den Token finden
+    if ((!u || u.tok !== t) && t.length === 48) u = Object.values(users).find(x => x.tok === t) || u;
+    if (!u || u.tok !== t) return s.emit('auth:fail', { silent: true });
     ok(u);
   });
   s.on('auth:logout', () => { leave(s); offline(s); leaveRooms(s); s.data.gid = null; s.data.user = null; });
