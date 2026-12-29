@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>if(/[?&]go=(?!home)/.test(location.search))document.documentElement.classList.add('dl')</script><style>.dl body{opacity:0}html:not(.kb) :focus{outline:0!important}*{-webkit-tap-highlight-color:transparent}:root[data-theme="light"]{color-scheme:light!important}@media(pointer:coarse){button:focus{outline:0!important}}</style><script>{let d=false;try{d=!!JSON.parse(localStorage.hub).dark}catch(e){}document.documentElement.dataset.theme=d?'dark':'light'}</script>
+<script>if(/[?&]go=(?!home)/.test(location.search))document.documentElement.classList.add('dl')</script><style>.dl body{opacity:0}button{transition:transform .12s}button:active{transform:scale(.95)}#bd>*{transition:filter .15s,background-color .25s}@media(hover:hover){html body button:enabled:hover{outline:3px solid #3f7bf0!important;outline-offset:2px}#bd>*:hover{filter:brightness(1.2)}}html:not(.kb) :focus{outline:0!important}*{-webkit-tap-highlight-color:transparent}:root[data-theme="light"]{color-scheme:light!important}@media(pointer:coarse){button:focus{outline:0!important}}</style><script>{let d=false;try{d=!!JSON.parse(localStorage.hub).dark}catch(e){}document.documentElement.dataset.theme=d?'dark':'light'}</script>
 <title>GameEngine</title>
 <meta name="theme-color" content="#2979ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1106,7 +1106,7 @@ else if(scr=='profile'){h=hd('Profil','Dein Bild und dein Name')+(P?'<div class=
 +sec('Name ändern','<div style="display:flex;gap:8px"><input id="nn" maxlength="16" placeholder="Neuer Name" value="'+esc(nn)+'" style="'+IS+';margin:0;flex:1"><button class="pn mbn" data-a="rename">Ändern</button></div><div class="er" id="pme">'+mm+'</div>')+sec('Profilbild','<div class="sr">'+AVS.map((e,i)=>'<button class="sw'+(P.av==i?' on':'')+'" data-a="setav" data-i="'+i+'" style="background:hsl('+((i*37)%360)+' 55% 38%);font-size:20px;width:46px;height:46px" aria-label="Bild '+(i+1)+'">'+e+'</button>').join('')+'</div>')
 +(PS===false?'<div class="ms" style="margin-top:14px">'+psHint()+'</div>':'')
 +'<button class="rs" data-a="logout" style="margin-top:16px">Abmelden</button><div class="ms" style="margin-top:14px;text-align:center;font-size:12px">App '+APPV+' · Server '+(SV||'?')+'</div>':'<div class="ms">Nicht angemeldet.</div>')}
-else if(scr=='shop'){h=hd('Shop','🪙 '+(P&&P.adm?'∞':P?P.coins:0)+' Gold · Online-Sieg +50 · Bots besiegen bringt mehr')+'<div class="er" style="color:'+(/^(Gekauft|Angelegt)/.test(mm)?'#00a152':'')+'">'+mm+'</div>'+shopH()}
+else if(scr=='shop'){h=hd('Shop','🪙 '+(P&&P.adm?'∞':P?P.coins:0)+' Gold · Online-Sieg +50 · Bots besiegen bringt mehr')+'<button class="go" data-a="looks" data-r="shop">🎨 Figur- und Brettfarbe ändern</button><div class="er" style="color:'+(/^(Gekauft|Angelegt)/.test(mm)?'#00a152':'')+'">'+mm+'</div>'+shopH()}
 else{
 const on=lret=='online'||lret=='party',tl=s=>lret=='friends'?(s=='w'?'Spieler 1 · Weiß':'Spieler 2 · Schwarz'):lret=='bot'?(s=='w'?'Du · Weiß':'Bot · Schwarz'):on?(s=='w'?'Wenn ich Weiß bin':'Wenn ich Schwarz bin'):nS(s);
 h=hd('Aussehen',on?'Stelle beide Seiten ein. Je nachdem, ob du Weiß oder Schwarz bekommst, gilt die passende Figurenfarbe. Beide Brett-Hälften siehst du immer so, wie du sie hier einstellst.':'Jede Seite hat ihre eigene Brettfarbe. Sie gilt für die Brett-Hälfte dieser Seite.','lback')
@@ -1150,7 +1150,7 @@ socket.on('game:clock',d=>{syncCk(d.ck);if(d.nx){tgNext=d.nx;draw()}});
 socket.on('game:timeout',d=>{if(mode=='online'&&started&&!I.end&&!to){ck[d.loser]=0;to={end:'Zeit abgelaufen',win:d.loser=='w'?'b':'w'};draw()}});
 socket.on('game:resign',()=>{if(mode=='online'&&started&&!I.end&&!to){to={end:'Gegner hat aufgegeben',win:onlineSide};draw()}});
 socket.on('game:look',d=>setOppLook(d));
-socket.on('auth:ok',d=>{pax=null;clearTimeout(atm);apw='';ptAuto=1;rst=0;PS=d.persist;AU={name:d.profile.name,token:d.token,salt:d.cred&&d.cred.salt,hash:d.cred&&d.cred.hash};P=d.profile;SHOP=d.shop||{};elo=P.elo||elo;pers();FRN=d.fr||FRN;try{localStorage.setItem('chessFr',JSON.stringify(FRN))}catch(x){}if(scr=='auth'){if(/[?&]login/.test(location.search))return;scr='home'}menu();ffaGo()});
+socket.on('auth:ok',d=>{pax=null;clearTimeout(atm);apw='';ptAuto=1;rst=0;PS=d.persist;AU={name:d.profile.name,token:d.token,salt:d.cred&&d.cred.salt,hash:d.cred&&d.cred.hash};P=d.profile;SHOP=d.shop||{};elo=P.elo||elo;pers();FRN=d.fr||FRN;try{localStorage.setItem('chessFr',JSON.stringify(FRN))}catch(x){}if(scr=='auth'){if(/[?&]login/.test(location.search))return;scr='home'}menu()});
 socket.on('auth:fail',d=>{pax=null;clearTimeout(atm);
 if(d.silent&&AU&&AU.hash&&P&&!rst){rst=1;socket.emit('auth:restore',{name:AU.name,token:AU.token,salt:AU.salt,hash:AU.hash,profile:P,fr:FRN});return}
 if(d.silent||rst){const m=d.silent?'Der Server kennt dein Konto nicht mehr (nach einem Neustart). Erstelle es einfach neu.':d.message;rst=0;if(AU)anm=AU.name;AU=null;try{localStorage.removeItem('chessAuth')}catch(x){}authMsg=m;scr='auth';menu();return}
@@ -1341,8 +1341,6 @@ rt()},250);
 setCol();applyTh();draw();show();
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;if(mo&&scr=='home')menu()});
 if('serviceWorker'in navigator&&location.protocol!='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-function ffaGo(){const n=+new URLSearchParams(location.search).get('ffa');if(!n||ffaGo.done)return;ffaGo.done=1;setTimeout(()=>{if(!PT)createRoom();else{scr='plobby';menu()}socket.emit('party:set',{mode:'ava'});toast('Alle gegen Alle: Lade '+(n-1)+' Mitspieler ein')},400)}
-if(/[?&]ffa=/.test(location.search))document.addEventListener('click',e=>{if(e.target.closest('[data-a="home"]')){e.stopPropagation();parent.postMessage('ge:back',location.origin)}},true);
 addEventListener('keydown',e=>{if(e.key=='Tab')document.documentElement.classList.add('kb')},true);
 addEventListener('pointerdown',()=>document.documentElement.classList.remove('kb'),true);
 if(AU&&typeof io!='undefined')ensureSocket();
