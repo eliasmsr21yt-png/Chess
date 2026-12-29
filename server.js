@@ -20,6 +20,7 @@ const web = http.createServer((req, res) => {
   if (p === 'health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('ok · Version ' + VERSION + ' · Speicher: ' + storageText() + ' · Konten: ' + Object.keys(users).length); }
   if (p === 'setup') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(setupPage()); }
   if (p === 'version') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end(BUILD); }
+  if (p === 'solara.html') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(require('fs').readFileSync(__dirname + '/solara.html')); }
   if (p === 'schach.html') FILES[p] = FILES['index.html'];
   if (!FILES[p]) { res.writeHead(404); return res.end('Nicht gefunden'); }
   fs.readFile(path.join(__dirname, p), (err, data) => {
