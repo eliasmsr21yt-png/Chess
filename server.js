@@ -16,6 +16,7 @@ const web = http.createServer((req, res) => {
   try { p = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html'; } catch (e) {}
   if (p === 'health') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('ok · Version ' + VERSION + ' · Speicher: ' + storageText() + ' · Konten: ' + Object.keys(users).length); }
   if (p === 'setup') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(setupPage()); }
+  if (p === 'schach.html') FILES[p] = FILES['index.html'];
   if (!FILES[p]) { res.writeHead(404); return res.end('Nicht gefunden'); }
   fs.readFile(path.join(__dirname, p), (err, data) => {
     if (err) { res.writeHead(404); return res.end('Nicht gefunden'); }
@@ -1053,7 +1054,13 @@ setInterval(() => {
 }, 5000);
 
 
+const hubQ = new Map();   // Spielecenter: Warteschlange pro Spiel
 io.on('connection', s => {
+  const hubLeave = () => { if (hubQ.get(s.hubG) === s) hubQ.delete(s.hubG); if (s.hubR) { s.to(s.hubR).emit('hub:end'); s.leave(s.hubR); s.hubR = null; } };
+  s.on('hub:join', g => { hubLeave(); s.hubG = String(g).slice(0, 8); const o = hubQ.get(s.hubG);
+    if (o && o.connected) { hubQ.delete(s.hubG); const r = 'hub' + o.id + s.id; o.join(r); s.join(r); o.hubR = s.hubR = r; o.emit('hub:start', 0); s.emit('hub:start', 1); } else hubQ.set(s.hubG, s); });
+  s.on('hub:move', m => { if (s.hubR && Number.isInteger(m)) s.to(s.hubR).emit('hub:move', m); });
+  s.on('hub:leave', hubLeave); s.on('disconnect', hubLeave);
   s.data.room = null; s.data.elo = 300;
   s.emit('server:info', { persist: persistOK(), v: VERSION });
   partyEvents(s);
