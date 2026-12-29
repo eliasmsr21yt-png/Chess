@@ -219,7 +219,7 @@ const tcOf = v => (TCS.includes(+v) ? +v : 5);
 const int = (v, lo, hi, def) => Math.min(hi, Math.max(lo, Math.round(+v) || def));
 const onSocks = k => (byKey[k] || []).filter(x => x.connected !== false);
 const offline = s => { const u = s.data.user; if (!u) return; const a = byKey[low(u)]; if (a) { const i = a.indexOf(s); if (i >= 0) a.splice(i, 1); } };
-const friendRows = u => (u.fr || []).map(k => { const f = users[k]; if (!f) return null; const so = onSocks(k); return { n: f.name, e: f.elo, a: f.av | 0, adm: !!f.admin, on: so.length > 0, busy: so.length > 0 && so.every(x => x.data.room || x.data.gid) }; }).filter(Boolean);
+const friendRows = u => (u.fr || []).map(k => { const f = users[k]; if (!f) return null; const so = onSocks(k); return { n: f.name, e: f.elo, a: f.av | 0, adm: !!f.admin, h: f.hub || null, on: so.length > 0, busy: so.length > 0 && so.every(x => x.data.room || x.data.gid) }; }).filter(Boolean);
 function newRoom(kind, tc, a, b) {
   const code = code6();
   rooms.set(code, { code, kind, tc, w: a.id, b: b.id, res: {}, looks: {}, e: { [a.id]: a.data.elo, [b.id]: b.data.elo }, u: { [a.id]: a.data.user, [b.id]: b.data.user } });
@@ -1061,6 +1061,16 @@ io.on('connection', s => {
     if (o && o.connected) { hubQ.delete(s.hubG); const r = 'hub' + o.id + s.id; o.join(r); s.join(r); o.hubR = s.hubR = r; o.emit('hub:start', 0); s.emit('hub:start', 1); } else hubQ.set(s.hubG, s); });
   s.on('hub:move', m => { if (s.hubR && Number.isInteger(m)) s.to(s.hubR).emit('hub:move', m); });
   s.on('hub:leave', hubLeave); s.on('disconnect', hubLeave);
+  s.on('hub:sync', d => {   // Profil: Icon, Spiele, Spielzeit
+    const u = s.data.user; if (!u || !d) return;
+    const h = u.hub = u.hub || { own: [], time: {} };
+    h.icon = int(d.icon, 0, 11, 0);
+    for (const k of ['chess', 'ttt', 'c4', 'g5', 'flags']) {
+      if (Array.isArray(d.own) && d.own.includes(k) && !h.own.includes(k)) h.own.push(k);
+      const t = int((d.time || {})[k], 0, 1e8, 0); if (t > (h.time[k] || 0)) h.time[k] = t;
+    }
+    saveUsers(); s.emit('hub:me', h);
+  });
   s.data.room = null; s.data.elo = 300;
   s.emit('server:info', { persist: persistOK(), v: VERSION });
   partyEvents(s);

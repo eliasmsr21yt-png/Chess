@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>if(/[?&]go=(?!home)/.test(location.search))document.documentElement.classList.add('dl')</script><style>.dl body{opacity:0}</style>
 <title>GameEngine</title>
 <meta name="theme-color" content="#2979ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1342,6 +1343,6 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;if(mo&&scr=='
 if('serviceWorker'in navigator&&location.protocol!='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(AU&&typeof io!='undefined')ensureSocket();
 </script>
-<script>{const g=new URLSearchParams(location.search).get('go');let n=0;if(g){const t=setInterval(()=>{const b=document.querySelector('[data-a="'+g+'"]');if(b){clearInterval(t);b.click()}else if(++n>30)clearInterval(t)},100)}}</script>
+<script>{const g=new URLSearchParams(location.search).get('go');let n=0;if(g){if(g!='home')document.addEventListener('click',e=>{if(e.target.closest('[data-a="home"]')){e.stopPropagation();parent.postMessage('ge:back',location.origin)}},true);const f=()=>{const b=document.querySelector('[data-a="'+g+'"]');if(b||++n>60){if(b)b.click();document.documentElement.classList.remove('dl')}else setTimeout(f,50)};f()}}</script>
 </body>
 </html>
