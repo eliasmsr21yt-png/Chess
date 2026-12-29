@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Spielecenter</title>
+<title>GameEngine</title><meta name="theme-color" content="#ebebeb"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="GameEngine"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{--u:min(1vw,1.78vh);--bg:#ebebeb;--fg:#2d2d2d;--card:#fbfbfb;--b:#2d55c4;color-scheme:light}
@@ -65,12 +65,44 @@ iframe{flex:1;border:0;width:100%}
 .k-c4 .v1{background:#ef3e4a!important;color:transparent!important}.k-c4 .v2{background:#3b82e6!important;color:transparent!important}
 #bd.k-g5{background:#c8924e;gap:3px}.k-g5 button{background:#eac58c!important}
 @media(orientation:portrait){:root{--u:2.5vw}#dock{padding:2vw 3vw}.d{width:11vw}.opt{display:none!important}}
+.set{width:min(94vw,600px);margin:0 auto 24px}
+.set h3{margin:20px 12px 8px;font-size:13px;opacity:.55;text-transform:uppercase}
+.grp{border-radius:18px;overflow:hidden;background:var(--card);box-shadow:0 3px 14px #0001}
+.row{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 18px;text-align:left;border-top:1px solid #8882}
+.row:first-child{border:0}.row:hover{background:#8881}.row small{display:block;margin-top:2px;font-size:13px;opacity:.6}.red b{color:#e2231a}
+.tg{position:relative;flex:none;width:48px;height:28px;border-radius:99px;background:#9996}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}
+.tg.on{background:#1e9bf0}.tg.on::after{left:23px}
+.md{color:#fff;font-size:max(16px,calc(var(--u)*2.1));background:linear-gradient(var(--s1),var(--s2) 55%)}
+.scn{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.floor{position:absolute;left:-60%;right:-60%;bottom:0;height:80%;background:conic-gradient(var(--f1) 25%,var(--f2) 0 50%,var(--f1) 0 75%,var(--f2) 0) 0 0/140px 140px;transform:perspective(420px) rotateX(56deg);transform-origin:bottom;-webkit-mask-image:linear-gradient(#0000,#000 40%);mask-image:linear-gradient(#0000,#000 40%);animation:drive 4s linear infinite}
+@keyframes drive{to{background-position:0 140px}}
+.sky{position:absolute;top:9%;left:50%;right:6%;display:flex;justify-content:space-around;font-size:4.5em;text-shadow:0 10px 20px #0008}
+.sky span{animation:bob 3s ease-in-out infinite alternate}.sky span:nth-child(2){animation-delay:-1.5s}
+@keyframes bob{to{transform:translateY(.25em) rotate(6deg)}}
+.ml{margin:auto 0;padding:1em 0 .6em 4%;display:flex;flex-direction:column;gap:.35em;align-items:flex-start}
+.mr{display:flex;align-items:center;gap:.9em}
+.mo{display:flex;align-items:center;gap:.7em;min-width:12.5em;padding:.15em 1.5em .15em .2em;text-align:left;background:linear-gradient(90deg,#0005,#0000);transform:rotate(-2deg)}
+.mo svg{width:2.9em;height:3.1em;filter:drop-shadow(0 3px 4px #0008)}
+.mo b{font-style:italic;font-weight:900;font-size:1.3em;text-shadow:0 2px 0 #000b,0 0 10px #0007}
+.mo.on{background:linear-gradient(90deg,#000e 65%,#0000);clip-path:polygon(0 6%,100% 0,95% 100%,0 94%)}
+.mo.on b{color:#ffd20a}.mo:not(.on)+.pls{visibility:hidden}
+.pls{display:flex;gap:.9em}
+.pl{width:2.2em;height:2.2em;transform:rotate(45deg);border-radius:.45em;background:#fff;color:#222;font-weight:900;box-shadow:0 3px 8px #0007}
+.pl span{display:block;transform:rotate(-45deg);font-size:.8em}.pl:hover,.pl:focus-visible{background:#ffd20a}
+.mb{padding:0 0 1em 6%;display:flex;flex-direction:column;align-items:flex-start;gap:.6em}
+.rd{width:2.5em;height:2.5em;border-radius:50%;border:.18em solid #fff;background:#1f66d1;box-shadow:0 3px 8px #0007}
+.bub{padding:.35em .9em;border-radius:.6em;background:#111e;font-style:italic;font-weight:800;font-size:.85em;transform:rotate(-3deg)}
+.mh2{position:absolute;right:4%;bottom:1.2em;display:flex;gap:1.2em;font-weight:800;font-style:italic;text-shadow:0 2px 4px #000c}
+.mh2 .k{background:#fff;color:#222;text-shadow:none}
+@media(orientation:portrait){.sky{left:8%;top:4%}.mh2{position:static;justify-content:flex-end;padding:0 4% 1em}}
 </style></head><body>
 <div id="home">
 <header><div id="users"></div><div id="stat"><span id="ck"></span><svg id="wifi" viewBox="0 0 24 20" width="1.2em" height="1em" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 7q10-9 20 0M6 11.5q6-5 12 0M11 16h2"/></svg><span id="bat" hidden></span></div></header>
 <main><div id="row"></div><button id="sw" data-a="users"><span class="k">Y</span> Nutzer wechseln</button><nav id="dock"></nav></main>
 <footer><div id="dev" title="Dein Gerät"></div><div id="hints"><button data-a="set"><span class="k">+</span>Optionen</button><button class="opt" data-a="quit"><span class="k">X</span>Software beenden</button><button data-a="play"><span class="k">A</span><span id="pl">Starten</span></button></div></footer>
 </div>
+<div id="md" class="ov md" hidden></div>
 <div id="ov" class="ov" hidden><div class="bar"><button id="x">‹ Menü</button><b id="ti"></b><span id="inf" class="sp"></span></div><div id="bo" style="display:flex;flex-direction:column"></div></div>
 <div id="fr" class="ov" hidden><div class="bar" id="bar" style="padding-block:4px"><button id="bk">‹ Menü</button></div><iframe id="if" title="Schach" allow="autoplay; clipboard-write; web-share"></iframe></div>
 <div id="sleep" hidden onclick="this.hidden=true">Standby – zum Aufwecken antippen</div>
@@ -84,7 +116,7 @@ const save=()=>LS.setItem('hub',JSON.stringify(H)),me=()=>H.users[H.cur];
 let login=false,S=null,sock;
 
 // Anmeldung läuft über die Konten der Schachseite, dadurch gelten alte Konten weiter
-function frame(isLogin,q=''){login=isLogin;$('fr').hidden=false;$('bk').textContent=isLogin?'Abbrechen':'‹ Menü';$('bar').hidden=isLogin&&!H.users.length;$('if').src='schach.html'+q}
+function frame(isLogin,q=''){login=isLogin;$('fr').hidden=false;$('bk').textContent=isLogin?'Abbrechen':'‹ Zurück';$('bar').hidden=isLogin&&!H.users.length;$('if').src='schach.html'+q}
 function closeFrame(){login=false;$('fr').hidden=true;$('if').src='about:blank'}
 function sync(){
   const a=J('chessAuth');
@@ -92,11 +124,11 @@ function sync(){
   let i=H.users.findIndex(u=>u.n==a.name);
   if(i<0){if(H.users.length>4)return;i=H.users.push({n:a.name,coins:150,own:[]})-1}
   Object.assign(H.users[i],{au:a,pr:LS.getItem('chessProfile')});
-  if(H.cur!=i||login){H.cur=i;if(login)closeFrame();home()}
+  if(H.cur!=i||login){H.cur=i;$('md').hidden=true;if(login)closeFrame();home()}
   save();
 }
 function forget(){LS.removeItem('chessAuth');LS.removeItem('chessProfile')}
-function use(i){$('ov').hidden=true;const u=H.users[i];forget();LS.setItem('chessAuth',JSON.stringify(u.au));if(u.pr)LS.setItem('chessProfile',u.pr);H.cur=i;closeFrame();save();home()}
+function use(i){$('ov').hidden=true;$('md').hidden=true;const u=H.users[i];forget();LS.setItem('chessAuth',JSON.stringify(u.au));if(u.pr)LS.setItem('chessProfile',u.pr);H.cur=i;closeFrame();save();home()}
 let sel=0,gid=0;
 const locked=k=>GAMES[k].p>0&&!me().own.includes(k);
 const face=i=>`<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="${i<0?'#fff':COL[i]}"/>`+(i<0?'<path d="M20 12v16M12 20h16" stroke="#777" stroke-width="3" stroke-linecap="round"/>':'<circle cx="14" cy="17" r="3" fill="#fff"/><circle cx="26" cy="17" r="3" fill="#fff"/><path d="M12 25q8 8 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')+'</svg>';
@@ -118,8 +150,8 @@ function home(){
   const u=me();if(!u)return;
   document.documentElement.className=H.dark?'dark':'';
   $('users').innerHTML=H.users.map((x,i)=>`<button class="av${i==H.cur?' on':''}" data-u="${i}" title="${x.n}" aria-label="${x.n}">${face(i)}</button>`).join('')+(H.users.length<5?`<button class="av" data-u="add" aria-label="Nutzer hinzufügen">${face(-1)}</button>`:'');
-  const keys=Object.keys(GAMES).sort((a,b)=>(b==u.last)-(a==u.last)||locked(a)-locked(b));
-  $('row').innerHTML=[...keys,'shop'].map(k=>{const n=k=='shop'?'Market Shop':GAMES[k].n;return`<button class="t" data-g="${k}" aria-label="${n}"><span class="nm">${n}</span>${cover(k)}${u.last==k?`<span class="act">${face(H.cur)}Aktiver Titel</span>`:k!='shop'&&locked(k)?`<span class="act">🔒 ${GAMES[k].p} Münzen</span>`:''}</button>`}).join('');
+  const keys=Object.keys(GAMES).filter(k=>!locked(k)).sort((a,b)=>(b==u.last)-(a==u.last));
+  $('row').innerHTML=keys.map(k=>{const n=k=='shop'?'Market Shop':GAMES[k].n;return`<button class="t" data-g="${k}" aria-label="${n}"><span class="nm">${n}</span>${cover(k)}${u.last==k?`<span class="act">${face(H.cur)}Aktiver Titel</span>`:k!='shop'&&locked(k)?`<span class="act">🔒 ${GAMES[k].p} Münzen</span>`:''}</button>`}).join('');
   pick(0);$('row').scrollLeft=0;
 }
 function pick(i){sel=i;[...$('row').children].forEach((c,j)=>c.classList.toggle('sel',j==i));$('pl').textContent=i==0&&me().last?'Fortfahren':'Starten'}
@@ -127,14 +159,16 @@ function start(k){
   if(k=='shop')return shop();
   if(locked(k))return shop('Schalte „'+GAMES[k].n+'“ hier frei.');
   me().last=k;save();home();
-  if(k=='chess'){$('ov').hidden=true;frame(false)}else game(k);
+  $('ov').hidden=true;modes(k);
 }
 function list(title,attr){open_(title);$('bo').innerHTML='<div id="grid">'+Object.keys(GAMES).filter(k=>!locked(k)).map(k=>`<button class="card" data-${attr}="${k}">${cover(k)}<b>${GAMES[k].n}</b></button>`).join('')+'</div>'}
 function picker(){open_('Nutzer wechseln');$('bo').innerHTML='<div id="grid">'+H.users.map((x,i)=>`<button class="card" data-u="${i}">${face(i)}<b>${x.n}</b></button>`).join('')+(H.users.length<5?`<button class="card" data-u="add">${face(-1)}<b>Nutzer hinzufügen</b></button>`:'')+'</div>'}
 const ACT={
   users:()=>picker(),bs:()=>shop(),all:()=>list('Alle Spiele','g'),online:()=>list('Online spielen','o'),
   full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
-  set:()=>{open_('Optionen');$('bo').innerHTML=`<div id="grid"><button class="pill" data-a="dark">Design: ${H.dark?'Dunkel':'Hell'}</button><button class="pill" data-a="full">Vollbild</button><button class="pill" data-a="out">${me().n} abmelden</button></div>`},
+  set:()=>{open_('Optionen');const r=(a,t,u,c,k='')=>`<button class="row ${k}" data-a="${a}"><span><b>${t}</b><small>${u}</small></span>${c}</button>`,sw=o=>`<i class="tg${o?' on':''}"></i>`,go='<span>›</span>';
+    $('bo').innerHTML=`<div class="set"><h3>System</h3><div class="grp">${r('dark','Dunkles Design','Dunkles Startmenü',sw(H.dark))}${r('mute','Töne','Klicks und Jingles',sw(!H.mute))}${r('full','Vollbild','Wie auf einer Konsole',go)}</div><h3>Konto</h3><div class="grp">${r('users','Nutzer wechseln',me().n+' ist angemeldet',go)}${r('out','Abmelden','Nur auf diesem Gerät',go,'red')}</div></div>`},
+  mute:()=>{H.mute=!H.mute;save();ACT.set()},
   dark:()=>{H.dark=!H.dark;save();home();ACT.set()},
   out:()=>logout(),sleep:()=>{$('sleep').hidden=false},
   quit:()=>{delete me().last;save();home()},
@@ -146,8 +180,9 @@ onoffline=ononline=()=>{$('wifi').style.opacity=navigator.onLine?1:.3};
 addEventListener('keydown',e=>{
   if(!$('ov').hidden){if(e.key=='Escape')$('x').click();return}
   if(!$('fr').hidden||!me())return;
+  if(!$('md').hidden){if(e.key=='Escape'||e.key=='b')ACT.mdback();else if(e.key.startsWith('Arrow')){const a=[...$('md').querySelectorAll('.mo,.pl')].filter(x=>x.offsetParent&&getComputedStyle(x).visibility!='hidden');const i=a.indexOf(document.activeElement);a[(i+(/Down|Right/.test(e.key)?1:-1)+a.length)%a.length].focus()}return}
   const n=$('row').children.length,d=e.key=='ArrowRight'?1:e.key=='ArrowLeft'?-1:0;
-  if(d){pick((sel+d+n)%n);const t=$('row').children[sel];t.focus();t.scrollIntoView({block:'nearest',inline:'nearest'})}
+  if(d){snd('move');pick((sel+d+n)%n);const t=$('row').children[sel];t.focus();t.scrollIntoView({block:'nearest',inline:'nearest'})}
   else if(e.key=='y')ACT.users();else if(e.key=='+')ACT.set();else if(e.key=='x')ACT.quit();
 });
 function open_(title){$('ov').className='ov';$('ov').hidden=false;$('ti').textContent=title;$('inf').textContent=''}
@@ -158,8 +193,8 @@ function shop(msg){
 function buy(k){
   const u=me(),g=GAMES[k];
   if(!g.p||u.own.includes(k))return shop(g.n+' ist im Startmenü.');
-  if(u.coins<g.p)return shop('Dir fehlen '+(g.p-u.coins)+' Münzen. Gewinne ein paar Spiele.');
-  u.coins-=g.p;u.own.push(k);save();home();shop(g.n+' gekauft.');
+  if(u.coins<g.p)return snd('no'),shop('Dir fehlen '+(g.p-u.coins)+' Münzen. Gewinne ein paar Spiele.');
+  snd('buy');u.coins-=g.p;u.own.push(k);save();home();shop(g.n+' gekauft.');
 }
 
 // ---- Brettspiele ----
@@ -188,7 +223,7 @@ function drop(i){const{b,g}=S;if(!g.g)return b[i]?-1:i;for(let j=i%g.w+(g.h-1)*g
 function move(i){
   const j=drop(i);if(S.over||j<0)return false;
   S.b[j]=S.p;
-  if(Math.max(...line(S.b,j,S.p,S.g))>=S.g.k){S.over=S.p;if(S.mode!='local'&&S.p==S.me){me().coins+=25;save()}}
+  snd('place');if(Math.max(...line(S.b,j,S.p,S.g))>=S.g.k){S.over=S.p;setTimeout(snd,120,S.mode=='local'||S.p==S.me?'win':'lose');if(S.mode!='local'&&S.p==S.me){me().coins+=25;save()}}
   else if(!S.b.includes(0))S.over=3;else S.p=3-S.p;
   draw();return true;
 }
@@ -215,18 +250,50 @@ function draw(){
     '</div><p class="bar mid"><small>Modus antippen = neues Spiel</small></p>';
 }
 
+// ---- Töne (selbst erzeugt) ----
+let AC,app;
+function tone(f,t,d,type,v,to){const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+t;o.type=type;o.frequency.setValueAtTime(f,s);if(to)o.frequency.exponentialRampToValueAtTime(to,s+d);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(v,s+.008);g.gain.exponentialRampToValueAtTime(.0001,s+d);o.connect(g).connect(AC.destination);o.start(s);o.stop(s+d+.02)}
+const bell=(f,t,d,v=.13)=>{tone(f,t,d,'sine',v);tone(f*2,t,d*.6,'sine',v*.35);tone(f*3,t,d*.3,'sine',v*.15)};
+const run=(a,step,d)=>a.forEach((f,i)=>bell(f,i*step,d));
+const SND={move:()=>tone(1500,0,.05,'triangle',.09,1050),ok:()=>{bell(880,0,.1);bell(1320,.055,.18)},back:()=>{bell(740,0,.08);bell(494,.06,.16)},start:()=>run([523,784,1047,1568],.065,.35),boot:()=>{run([392,523,659,784],.11,.7);bell(1047,.5,1.1)},user:()=>{bell(659,0,.1);bell(988,.08,.25)},buy:()=>{bell(988,0,.09,.18);bell(1319,.09,.5,.18);bell(1976,.18,.5,.08)},no:()=>{tone(170,0,.12,'sawtooth',.1);tone(140,.13,.2,'sawtooth',.1)},sleep:()=>tone(700,0,.45,'sine',.18,180),place:()=>{tone(420,0,.08,'triangle',.3,150);tone(1800,0,.03,'sine',.06)},win:()=>run([784,988,1175,1568,1175,1568],.1,.3),lose:()=>run([440,370,311,262],.17,.4)};
+function snd(n){if(H.mute||(navigator.userActivation&&!navigator.userActivation.hasBeenActive))return;try{AC=AC||new AudioContext();AC.resume();SND[n]()}catch(e){}}
+addEventListener('pointerdown',()=>setTimeout(snd,0,'boot'),{once:true});
+
+// ---- Modus-Auswahl ----
+const BG={chess:['#0f2417','#6fa98a','#efe8d2','#4f7f45','♞♛♜'],ttt:['#3d1038','#ff9a5a','#ffd9a0','#e2566a','✕○✕'],c4:['#081033','#5a92f0','#c4d6fa','#2a55b0','●●●'],g5:['#2c1a0d','#e8b36a','#eccb92','#bd8645','●○●']};
+const IC={p1:'<circle cx="12" cy="7" r="4"/><path d="M4 21c0-11 16-11 16 0"/>',pn:'<circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><path d="M1 20c0-9 12-9 12 0M13 14c4-2 10 0 10 6"/>',gl:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2c5 5 5 15 0 20M12 2c-5 5-5 15 0 20"/>',wl:'<path d="M5 1h14v7H5zM5 16h14v7H5zM8 13q4-4 8 0"/>'};
+function modes(k){
+  app=k;const c=k=='chess',B=BG[k],el=$('md');el.hidden=false;
+  el.style.cssText=`--s1:${B[0]};--s2:${B[1]};--f1:${B[2]};--f2:${B[3]}`;
+  const row=(m,n,col,p,on)=>`<button class="mo${on?' on':''}" data-m2="${m}"><svg viewBox="0 0 48 52"><path d="M5 8Q24-2 43 8v22q-3 13-19 20Q8 43 5 30z" fill="${col}" stroke="#fff" stroke-width="4"/><g transform="translate(12 12)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round">${IC[p]}</g></svg><b>${n}</b></button>`;
+  const chips=(c?[['friends',2],['party',3],['party',4]]:[['local',2]]).map(([m,n])=>`<button class="pl" data-m2="${m}" aria-label="${n} Spieler"><span>${n}P</span></button>`).join('');
+  el.innerHTML=`<div class="scn"><div class="floor"></div><div class="sky">${[...B[4]].map(g=>`<span>${g}\uFE0E</span>`).join('')}</div></div>
+  <div class="ml">${row('bot','Einzelspieler','#d8262c','p1',1)}<div class="mr">${row('multi','Mehrspieler','#d8262c','pn')}<span class="pls">${chips}</span></div>${row('online','Online spielen','#1f66d1','gl')}${c?row('party','Private Party','#1f66d1','wl'):''}</div>
+  <div class="mb">${c?'<div class="mr">'+[['lb','🏆','Bestenliste'],['fr','👥','Freunde'],['settings','⚙️','Schach-Einstellungen']].map(([m,i,n])=>`<button class="rd" data-m2="${m}" title="${n}" aria-label="${n}">${i}</button>`).join('')+'</div>':''}<div class="bub">Du hast ${(me().plays||{})[k]||0} Runden gestartet!</div></div>
+  <div class="mh2"><button data-a="mdback"><span class="k">B</span> Zurück</button>${c?'<button data-m2="home"><span class="k">+</span> Alle Menüs</button>':''}</div>`;
+}
+function pickMode(m){
+  if(m=='multi')return;
+  if(['bot','friends','local','online','party'].includes(m)){const u=me();u.plays=u.plays||{};u.plays[app]=(u.plays[app]||0)+1;save();modes(app)}
+  if(app=='chess')frame(false,m=='home'?'':'?go='+m);else game(app,m);
+}
+ACT.mdback=()=>{$('md').hidden=true;home()};
+$('md').onpointerover=$('md').onfocusin=e=>{const t=e.target.closest('.mo,.pl');if(!t)return;const r=t.classList.contains('pl')?$('md').querySelector('[data-m2=multi]'):t;if(!r.classList.contains('on')){snd('move');$('md').querySelectorAll('.mo').forEach(b=>b.classList.toggle('on',b==r))}};
+
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.u=='add'){$('ov').hidden=true;forget();frame(true)}
+  if(!d.buy&&!d.c)snd(d.u?'user':d.g||d.o||(d.m2&&d.m2!='multi')?'start':d.a=='sleep'?'sleep':d.a=='mdback'||t.id=='x'||t.id=='bk'?'back':'ok');
+  if(d.u=='add'){$('ov').hidden=true;$('md').hidden=true;forget();frame(true)}
   else if(d.u)use(+d.u);
   else if(d.a)ACT[d.a]();
   else if(d.g)start(d.g);
-  else if(d.o){$('ov').hidden=true;d.o=='chess'?start('chess'):game(d.o,'online')}
+  else if(d.o){$('ov').hidden=true;modes(d.o);pickMode('online')}
+  else if(d.m2)pickMode(d.m2);
   else if(d.buy)buy(d.buy);
   else if(d.m)game(S.k,d.m);
   else if(d.c)tap(+d.c);
 });
-$('row').onpointerover=$('row').onfocusin=e=>{const t=e.target.closest('.t');if(t)pick([...$('row').children].indexOf(t))};
+$('row').onpointerover=$('row').onfocusin=e=>{const t=e.target.closest('.t');if(!t)return;const i=[...$('row').children].indexOf(t);if(i!=sel){snd('move');pick(i)}};
 $('x').onclick=()=>{leave();S=null;$('ov').hidden=true;home()};
 $('bk').onclick=()=>login?use(Math.max(H.cur,0)):closeFrame();
 function logout(){
