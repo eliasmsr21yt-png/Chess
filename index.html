@@ -4,43 +4,76 @@
 <title>Spielecenter</title>
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--bg:#ebebeb;--fg:#333;--c:#fff;--b:#2f5fd0}
-@media(prefers-color-scheme:dark){:root{--bg:#2d2d2d;--fg:#eee;--c:#404040;--b:#7aa2ff;color-scheme:dark}}
+:root{--u:min(1vw,1.78vh);--bg:#ebebeb;--fg:#2d2d2d;--card:#fbfbfb;--b:#2d55c4;color-scheme:light}
+:root.dark{--bg:#2d2d2d;--fg:#eee;--card:#454545;--b:#6fd3ff;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
-body{font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg);height:100dvh;overflow:hidden}
-#home,.ov{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.ov{position:fixed;inset:0;background:var(--bg);overflow:auto}
-header,footer,.bar{display:flex;align-items:center;gap:10px;padding:2vmin 4vw}
-.sp{margin-left:auto}
-button{font:inherit;color:inherit;border:0;background:var(--c);border-radius:99px;padding:8px 14px;cursor:pointer}
+body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--fg);font:max(13px,calc(var(--u)*1.9))/1.2 system-ui,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--b)}
-.av{width:44px;height:44px;padding:0;color:#fff;font-weight:700}
-.av.on{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--b)}
-main{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
-#nm{color:var(--b);padding:0 6vw;height:24px}
-#row{display:flex;gap:14px;overflow-x:auto;padding:8px 6vw;flex:none}
-.t{flex:none;width:clamp(120px,36vmin,250px);aspect-ratio:1;border-radius:14px;padding:4px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700}
-.t b{font-size:clamp(40px,13vmin,90px);line-height:1.2}
-#dock{align-self:center;background:var(--c);border-radius:99px;padding:8px 18px;display:flex;gap:14px;margin-top:3vmin}
-#dock button{width:46px;height:46px;padding:0;font-size:22px}
-footer{border-top:1px solid #8886;margin:0 3vw}
+[hidden]{display:none!important}
+#home{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;padding:calc(var(--u)*3.2) calc(var(--u)*4) 0}
+#users,#stat,#hints,#bat,#hints button{display:flex;align-items:center;gap:calc(var(--u)*1.6)}
+#hints button,#bat{gap:.4em}
+#stat,#hints,.sp{margin-left:auto}
+#stat{font-size:1.15em}
+.av{width:max(34px,calc(var(--u)*4.4));aspect-ratio:1;border-radius:50%}
+.av svg{display:block;width:100%;height:100%}
+.av.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--b)}
+#bat i{width:1.5em;height:.8em;border:2px solid;border-radius:3px;padding:1px}
+#bat b{display:block;height:100%;background:currentColor}
+main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center}
+#row{display:flex;flex:none;gap:calc(var(--u)*1.2);overflow-x:auto;padding:calc(var(--u)*5) calc(var(--u)*8) calc(var(--u)*1.2);scrollbar-width:none}
+.t{position:relative;flex:none;width:calc(var(--u)*20);height:calc(var(--u)*20);border-radius:calc(var(--u)*1.3);background:#bbb}
+.t>svg{display:block;width:100%;height:100%;border-radius:inherit}
+.t:focus-visible{outline:0}
+.t.sel::before{content:"";position:absolute;inset:calc(var(--u)*-.65);border-radius:calc(var(--u)*1.9);background:linear-gradient(135deg,#2f66e8,#9fd8ff 35%,#f3a6d8 65%,#3f7bf0);z-index:-1}
+.t.sel>svg{box-shadow:0 0 0 calc(var(--u)*.3) var(--bg)}
+.nm{position:absolute;bottom:calc(100% + 1.1em);left:.6em;white-space:nowrap;color:var(--b);display:none}
+.nm::before{content:"";display:inline-block;width:.6em;height:.9em;border-radius:2px;background:currentColor;margin-right:.4em}
+.sel .nm{display:block}
+.act{position:absolute;left:8%;right:8%;bottom:10%;display:flex;align-items:center;justify-content:center;gap:.5em;padding:.3em;border-radius:99px;background:#000d;color:#fff;font-size:.9em}
+.act svg{width:1.8em;height:1.8em}
+#sw{align-self:flex-start;margin:0 0 calc(var(--u)*2) calc(var(--u)*9);color:var(--b)}
+.k{display:inline-grid;place-items:center;width:1.35em;height:1.35em;border-radius:50%;background:var(--fg);color:var(--bg);font-size:.85em;font-weight:700}
+#sw .k{background:var(--b)}
+#dock{align-self:center;display:flex;justify-content:space-between;width:min(94vw,calc(var(--u)*65));padding:calc(var(--u)*.9) calc(var(--u)*3);border-radius:99px;background:var(--card);box-shadow:0 2px 8px #0000000f}
+.d{width:max(34px,calc(var(--u)*5.2));aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.d:hover{background:#8882}
+.d:first-child{background:#e2231a}
+.d svg{width:64%;height:64%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+footer{display:flex;align-items:center;padding:calc(var(--u)*2.4) calc(var(--u)*4)}
 #dev{border:3px solid;border-radius:5px;width:18px;height:30px}
 #dev.pc{width:34px;height:23px;position:relative;margin-bottom:5px}
 #dev.pc::after{content:"";position:absolute;left:6px;right:6px;bottom:-8px;height:3px;background:currentColor}
-iframe{flex:1;border:0;width:100%}
-[hidden]{display:none!important}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;overflow:auto;background:var(--bg);font-size:16px;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 16px}
 .mid{justify-content:center;flex-wrap:wrap;text-align:center}
-#bd{display:grid;gap:4px;margin:8px auto;flex:none;width:min(94vw,calc(64dvh*var(--r)))}
-#bd button{aspect-ratio:1;border-radius:18%;padding:0;min-width:0;line-height:1;font-size:calc(min(94vw,64dvh*var(--r))/var(--w)*.6)}
+.bar button,.pill{background:var(--card);border-radius:99px;padding:9px 18px;box-shadow:0 1px 4px #0002}
+.shop>.bar:first-child{background:#e2431a;color:#fff}
+.shop>.bar button{color:var(--fg)}
+#grid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;padding:20px}
+.card{width:min(42vw,200px);display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;border-radius:16px;background:var(--card);box-shadow:0 3px 12px #0001}
+.card>svg{width:100%;aspect-ratio:1;border-radius:10px}
+.pr{align-self:stretch;padding:5px;border-radius:99px;background:#e2431a;color:#fff}
+.pr.ok{background:#2f9a36}
+iframe{flex:1;border:0;width:100%}
+#sleep{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#000;color:#666}
+#bd{display:grid;gap:8px;flex:none;margin:8px auto;padding:12px;border-radius:20px;background:var(--card);box-shadow:0 8px 28px #0002;width:min(94vw,calc(62dvh*var(--r)))}
+#bd button{aspect-ratio:1;min-width:0;border-radius:18%;background:#8883;line-height:1;font-size:calc(min(94vw,62dvh*var(--r))/var(--w)*.6)}
+#bd.k-c4{background:#1c2a4a}.k-c4 button{border-radius:50%!important;background:#eef1f8!important}
+.k-c4 .v1{background:#ef3e4a!important;color:transparent!important}.k-c4 .v2{background:#3b82e6!important;color:transparent!important}
+#bd.k-g5{background:#c8924e;gap:3px}.k-g5 button{background:#eac58c!important}
+@media(orientation:portrait){:root{--u:2.5vw}#dock{padding:2vw 3vw}.d{width:11vw}.opt{display:none!important}}
 </style></head><body>
 <div id="home">
-<header><div id="users" class="bar" style="padding:0"></div><span id="ck" class="sp"></span></header>
-<main><div id="nm"></div><div id="row"></div>
-<nav id="dock"><button id="bs" title="Market Shop" aria-label="Market Shop">🛍️</button><button id="out" title="Abmelden" aria-label="Abmelden">🚪</button></nav></main>
-<footer><div id="dev" title="Dein Gerät"></div><span class="sp">Tippe ein Spiel an</span></footer>
+<header><div id="users"></div><div id="stat"><span id="ck"></span><svg id="wifi" viewBox="0 0 24 20" width="1.2em" height="1em" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 7q10-9 20 0M6 11.5q6-5 12 0M11 16h2"/></svg><span id="bat" hidden></span></div></header>
+<main><div id="row"></div><button id="sw" data-a="users"><span class="k">Y</span> Nutzer wechseln</button><nav id="dock"></nav></main>
+<footer><div id="dev" title="Dein Gerät"></div><div id="hints"><button data-a="set"><span class="k">+</span>Optionen</button><button class="opt" data-a="quit"><span class="k">X</span>Software beenden</button><button data-a="play"><span class="k">A</span><span id="pl">Starten</span></button></div></footer>
 </div>
 <div id="ov" class="ov" hidden><div class="bar"><button id="x">‹ Menü</button><b id="ti"></b><span id="inf" class="sp"></span></div><div id="bo" style="display:flex;flex-direction:column"></div></div>
 <div id="fr" class="ov" hidden><div class="bar" id="bar" style="padding-block:4px"><button id="bk">‹ Menü</button></div><iframe id="if" title="Schach" allow="autoplay; clipboard-write; web-share"></iframe></div>
+<div id="sleep" hidden onclick="this.hidden=true">Standby – zum Aufwecken antippen</div>
 <script src="config.js"></script>
 <script>
 const $=id=>document.getElementById(id),LS=localStorage,J=k=>{try{return JSON.parse(LS.getItem(k))}catch(e){return null}};
@@ -63,17 +96,64 @@ function sync(){
   save();
 }
 function forget(){LS.removeItem('chessAuth');LS.removeItem('chessProfile')}
-function use(i){const u=H.users[i];forget();LS.setItem('chessAuth',JSON.stringify(u.au));if(u.pr)LS.setItem('chessProfile',u.pr);H.cur=i;closeFrame();save();home()}
+function use(i){$('ov').hidden=true;const u=H.users[i];forget();LS.setItem('chessAuth',JSON.stringify(u.au));if(u.pr)LS.setItem('chessProfile',u.pr);H.cur=i;closeFrame();save();home()}
+let sel=0,gid=0;
+const locked=k=>GAMES[k].p>0&&!me().own.includes(k);
+const face=i=>`<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="${i<0?'#fff':COL[i]}"/>`+(i<0?'<path d="M20 12v16M12 20h16" stroke="#777" stroke-width="3" stroke-linecap="round"/>':'<circle cx="14" cy="17" r="3" fill="#fff"/><circle cx="26" cy="17" r="3" fill="#fff"/><path d="M12 25q8 8 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')+'</svg>';
+function cover(k){
+  const id='g'+gid++,rng=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+  const bg=(a,b)=>`<linearGradient id="${id}" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><rect width="100" height="100" fill="url(#${id})"/>`;
+  const tx=(t,y,z,c='#fff')=>`<text x="50" y="${y}" font-size="${z}" fill="${c}" stroke="#0007" stroke-width="3" paint-order="stroke" text-anchor="middle" font-weight="900" font-style="italic">${t}</text>`;
+  const dot=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="5.3" fill="${c}"/>`;
+  const art={
+    chess:()=>bg('#3f7d4c','#0d2417')+rng(40,i=>(i%8+(i/8|0))%2?`<rect x="${i%8*12.5}" y="${55+(i/8|0)*9}" width="12.5" height="9" fill="#fff3"/>`:'')+'<g text-anchor="middle"><text x="34" y="80" font-size="58" fill="#fff">♞\uFE0E</text><text x="70" y="73" font-size="44" fill="#ffd45a">♛\uFE0E</text></g>'+tx('SCHACH',24,19),
+    ttt:()=>bg('#ff9a3d','#d62f62')+'<path d="M38 34v58M62 34v58M15 53h70M15 73h70" stroke="#fff6" stroke-width="3"/><path d="M20 38l11 11m0-11-11 11M44 57l12 12m0-12-12 12M68 77l12 12m0-12-12 12" stroke="#fff" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#ffe15a" stroke-width="5"><circle cx="74" cy="43" r="6"/><circle cx="26" cy="83" r="6"/></g>'+tx('TIC TAC TOE',23,13),
+    c4:()=>bg('#3b8bff','#122c73')+rng(35,i=>dot(14+i%7*12,42+(i/7|0)*12,['#0c1c48','#ffd23f','#ef3e4a'][+'00000000001000001200001222001211210'[i]]))+tx('VIER',17,15)+tx('GEWINNT',31,15,'#ffd23f'),
+    g5:()=>bg('#f0c47c','#a4652a')+rng(7,i=>`<path d="M${14+i*12} 38v56M10 ${40+i*9}h80" stroke="#5a3a1a66"/>`)+rng(5,i=>dot(26+i*12,85-i*9,'#141414'))+dot(38,58,'#fff')+dot(50,85,'#fff')+dot(62,76,'#fff')+dot(50,49,'#fff')+tx('FÜNF',19,17)+tx('GEWINNT',32,12),
+    shop:()=>bg('#ff6a3d','#b3001b')+'<path d="M28 42h44l-4 46H32zM40 50V36a10 10 0 0120 0v14" fill="#fff2" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>'+tx('MARKET SHOP',20,12)
+  };
+  return `<svg viewBox="0 0 100 100">${art[k]()}</svg>`;
+}
 function home(){
   const u=me();if(!u)return;
-  $('users').innerHTML=H.users.map((x,i)=>`<button class="av${i==H.cur?' on':''}" style="background:${COL[i]}" data-u="${i}" aria-label="${x.n}" title="${x.n}">${x.n[0].toUpperCase()}</button>`).join('')+(H.users.length<5?'<button class="av" data-u="add" style="color:inherit" aria-label="Nutzer hinzufügen">+</button>':'');
-  $('row').innerHTML=Object.entries(GAMES).filter(([k,g])=>!g.p||u.own.includes(k)).map(([k,g])=>`<button class="t" style="background:${g.c}" data-g="${k}"><b>${g.s}</b>${g.n}</button>`).join('');
-  $('nm').textContent=u.n;
+  document.documentElement.className=H.dark?'dark':'';
+  $('users').innerHTML=H.users.map((x,i)=>`<button class="av${i==H.cur?' on':''}" data-u="${i}" title="${x.n}" aria-label="${x.n}">${face(i)}</button>`).join('')+(H.users.length<5?`<button class="av" data-u="add" aria-label="Nutzer hinzufügen">${face(-1)}</button>`:'');
+  const keys=Object.keys(GAMES).sort((a,b)=>(b==u.last)-(a==u.last)||locked(a)-locked(b));
+  $('row').innerHTML=[...keys,'shop'].map(k=>{const n=k=='shop'?'Market Shop':GAMES[k].n;return`<button class="t" data-g="${k}" aria-label="${n}"><span class="nm">${n}</span>${cover(k)}${u.last==k?`<span class="act">${face(H.cur)}Aktiver Titel</span>`:k!='shop'&&locked(k)?`<span class="act">🔒 ${GAMES[k].p} Münzen</span>`:''}</button>`}).join('');
+  pick(0);$('row').scrollLeft=0;
 }
-function open_(title){$('ov').hidden=false;$('ti').textContent=title;$('inf').textContent=''}
+function pick(i){sel=i;[...$('row').children].forEach((c,j)=>c.classList.toggle('sel',j==i));$('pl').textContent=i==0&&me().last?'Fortfahren':'Starten'}
+function start(k){
+  if(k=='shop')return shop();
+  if(locked(k))return shop('Schalte „'+GAMES[k].n+'“ hier frei.');
+  me().last=k;save();home();
+  if(k=='chess'){$('ov').hidden=true;frame(false)}else game(k);
+}
+function list(title,attr){open_(title);$('bo').innerHTML='<div id="grid">'+Object.keys(GAMES).filter(k=>!locked(k)).map(k=>`<button class="card" data-${attr}="${k}">${cover(k)}<b>${GAMES[k].n}</b></button>`).join('')+'</div>'}
+function picker(){open_('Nutzer wechseln');$('bo').innerHTML='<div id="grid">'+H.users.map((x,i)=>`<button class="card" data-u="${i}">${face(i)}<b>${x.n}</b></button>`).join('')+(H.users.length<5?`<button class="card" data-u="add">${face(-1)}<b>Nutzer hinzufügen</b></button>`:'')+'</div>'}
+const ACT={
+  users:()=>picker(),bs:()=>shop(),all:()=>list('Alle Spiele','g'),online:()=>list('Online spielen','o'),
+  full:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.(),
+  set:()=>{open_('Optionen');$('bo').innerHTML=`<div id="grid"><button class="pill" data-a="dark">Design: ${H.dark?'Dunkel':'Hell'}</button><button class="pill" data-a="full">Vollbild</button><button class="pill" data-a="out">${me().n} abmelden</button></div>`},
+  dark:()=>{H.dark=!H.dark;save();home();ACT.set()},
+  out:()=>logout(),sleep:()=>{$('sleep').hidden=false},
+  quit:()=>{delete me().last;save();home()},
+  play:()=>$('row').children[sel].click()
+};
+$('dock').innerHTML=[['online','Online spielen','#fff','<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c4 4 4 14 0 18M12 3c-4 4-4 14 0 18"/>'],['users','Nutzer','#e8890c','<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-8 12-8 12 0M16 5a3.5 3.5 0 010 6.500M18 14c2 1 3 3 3 6"/>'],['bs','Market Shop','#e2231a','<path d="M5 8h14l-1 12H6zM9 11V7a3 3 0 016 0v4"/>'],['all','Alle Spiele','#2f6fd6','<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'],['full','Vollbild','#159aa8','<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'],['set','Optionen','#808080','<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>'],['sleep','Standby','#808080','<path d="M12 3v9M7.5 6a8 8 0 109 0"/>']].map(([a,n,c,p])=>`<button class="d" data-a="${a}" title="${n}" aria-label="${n}" style="color:${c}"><svg viewBox="0 0 24 24">${p}</svg></button>`).join('');
+navigator.getBattery&&navigator.getBattery().then(b=>{const f=()=>{$('bat').hidden=false;$('bat').innerHTML=Math.round(b.level*100)+'%<i><b style="width:'+b.level*100+'%"></b></i>'};b.onlevelchange=f;f()});
+onoffline=ononline=()=>{$('wifi').style.opacity=navigator.onLine?1:.3};
+addEventListener('keydown',e=>{
+  if(!$('ov').hidden){if(e.key=='Escape')$('x').click();return}
+  if(!$('fr').hidden||!me())return;
+  const n=$('row').children.length,d=e.key=='ArrowRight'?1:e.key=='ArrowLeft'?-1:0;
+  if(d){pick((sel+d+n)%n);const t=$('row').children[sel];t.focus();t.scrollIntoView({block:'nearest',inline:'nearest'})}
+  else if(e.key=='y')ACT.users();else if(e.key=='+')ACT.set();else if(e.key=='x')ACT.quit();
+});
+function open_(title){$('ov').className='ov';$('ov').hidden=false;$('ti').textContent=title;$('inf').textContent=''}
 function shop(msg){
-  const u=me();open_('Market Shop');$('inf').textContent='🪙 '+u.coins;
-  $('bo').innerHTML=`<p class="bar mid">${msg||'Münzen bekommst du durch Siege gegen Bots oder online.'}</p><div class="bar mid">`+Object.entries(GAMES).map(([k,g])=>`<button class="t" style="background:${g.c}" data-buy="${k}"><b>${g.s}</b>${g.n}<small>${!g.p?'Gratis':u.own.includes(k)?'Gekauft':'Kaufen für 🪙 '+g.p}</small></button>`).join('')+'</div>';
+  const u=me();open_('Market Shop');$('ov').className='ov shop';$('inf').textContent='🪙 '+u.coins;
+  $('bo').innerHTML=`<p class="bar mid">${msg||'Münzen bekommst du durch Siege gegen Bots oder online.'}</p><div id="grid">`+Object.entries(GAMES).map(([k,g])=>`<button class="card" data-buy="${k}">${cover(k)}<b>${g.n}</b><span class="pr${locked(k)?'':' ok'}">${!g.p?'Gratis':locked(k)?'🪙 '+g.p:'Gekauft ✓'}</span></button>`).join('')+'</div>';
 }
 function buy(k){
   const u=me(),g=GAMES[k];
@@ -130,25 +210,26 @@ function draw(){
     mode=='local'?who(over||p)+(over?' gewinnt!':' ist dran'):
     over?(over==S.me?'Gewonnen! +25 🪙':'Verloren.'):(p==S.me?'Du bist dran':'Gegner ist dran')+' (du bist '+who(S.me)+')';
   $('bo').innerHTML='<div class="bar mid">'+[['bot','Gegen Bot'],['local','Lokal'],['online','Online']].map(([m,n])=>`<button data-m="${m}"${m==mode?' style="background:var(--b);color:var(--bg)"':''}>${n}</button>`).join('')+
-    `</div><p class="bar mid">${st}</p><div id="bd" style="--w:${g.w};--r:${g.w/g.h};grid-template-columns:repeat(${g.w},1fr)">`+
-    b.map((v,i)=>`<button data-c="${i}" style="color:${v==1?'#e0443a':'#3b82e6'}">${v?(S.k=='ttt'?(v==1?'✕':'○'):'●'):''}</button>`).join('')+
+    `</div><p class="bar mid">${st}</p><div id="bd" class="k-${S.k}" style="--w:${g.w};--r:${g.w/g.h};grid-template-columns:repeat(${g.w},1fr)">`+
+    b.map((v,i)=>`<button data-c="${i}" class="v${v}" style="color:${v==1?'#e0443a':'#3b82e6'}">${v?(S.k=='ttt'?(v==1?'✕':'○'):'●'):''}</button>`).join('')+
     '</div><p class="bar mid"><small>Modus antippen = neues Spiel</small></p>';
 }
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.u=='add'){forget();frame(true)}
+  if(d.u=='add'){$('ov').hidden=true;forget();frame(true)}
   else if(d.u)use(+d.u);
-  else if(d.g)d.g=='chess'?frame(false):game(d.g);
+  else if(d.a)ACT[d.a]();
+  else if(d.g)start(d.g);
+  else if(d.o){$('ov').hidden=true;d.o=='chess'?start('chess'):game(d.o,'online')}
   else if(d.buy)buy(d.buy);
   else if(d.m)game(S.k,d.m);
   else if(d.c)tap(+d.c);
 });
-$('row').onpointerover=$('row').onfocusin=e=>{const t=e.target.closest('.t');if(t)$('nm').textContent=GAMES[t.dataset.g].n};
-$('bs').onclick=()=>shop();
+$('row').onpointerover=$('row').onfocusin=e=>{const t=e.target.closest('.t');if(t)pick([...$('row').children].indexOf(t))};
 $('x').onclick=()=>{leave();S=null;$('ov').hidden=true;home()};
 $('bk').onclick=()=>login?use(Math.max(H.cur,0)):closeFrame();
-$('out').onclick=()=>{
+function logout(){
   if(!confirm(me().n+' auf diesem Gerät abmelden?'))return;
   H.users.splice(H.cur,1);forget();H.cur=-1;save();
   H.users.length?use(0):frame(true);
