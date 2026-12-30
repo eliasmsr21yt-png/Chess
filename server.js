@@ -12,7 +12,7 @@ const FILES = {
   'icon-512.png': 'image/png'
 };
 
-const BUILD = require('crypto').createHash('sha1').update(['index.html', 'schach.html', 'server.js', 'sw.js', 'config.js', 'ava.js'].map(f => { try { return fs.readFileSync(path.join(__dirname, f)); } catch (e) { return ''; } }).join('')).digest('hex').slice(0, 12);
+const BUILD = require('crypto').createHash('sha1').update(['index.html', 'schach.html', 'server.js', 'sw.js', 'config.js', 'ava.js', 'solara.html'].map(f => { try { return fs.readFileSync(path.join(__dirname, f)); } catch (e) { return ''; } }).join('')).digest('hex').slice(0, 12);
 
 const web = http.createServer((req, res) => {
   let p = '';
