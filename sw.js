@@ -1,5 +1,5 @@
 // Service Worker: immer zuerst die neueste Version; antwortet der Server nicht in 3 s, startet die gespeicherte
-const C = 'gameengine-v7', A = ['./', 'index.html', 'schach.html', 'config.js', 'ava.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const C = 'gameengine-v8', A = ['./', 'index.html', 'schach.html', 'config.js', 'ava.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(A.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
